@@ -1,0 +1,17 @@
+#!/bin/sh
+MSG_FILE="$1"
+FIRST_LINE="$(head -n 1 "$MSG_FILE" | tr -d '\r')"
+
+# Allow Git-generated merge/revert/fixup/squash commits.
+case "$FIRST_LINE" in
+  "Merge "*|"Revert "*|"fixup! "*|"squash! "*)
+    exit 0
+    ;;
+esac
+
+if ! grep -Eq '#[0-9]+' "$MSG_FILE"; then
+  echo "ERROR: Commit message must reference a GitHub issue ID (#<number>)."
+  echo "Got: $FIRST_LINE"
+  echo "Example: feat(simulator): add MCS-51 cycle-accurate VM (#5)"
+  exit 1
+fi

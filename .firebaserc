@@ -1,0 +1,14 @@
+{
+  "projects": {
+    "default": "jeevlabs-eea86"
+  },
+  "targets": {
+    "jeevlabs-eea86": {
+      "hosting": {
+        "80xx-lab": [
+          "80xx-lab"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,64 @@
+name: PR Issue Automation
+
+on:
+  pull_request:
+    types: [closed]
+    branches:
+      - main
+      - develop
+      - 'release/**'
+
+permissions:
+  issues: write
+  pull-requests: read
+
+jobs:
+  comment-and-close-linked-issues:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Comment PR link and close referenced issues
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GH_PAT || github.token }}
+          script: |
+            const pr = context.payload.pull_request;
+            const text = `${pr.title || ''}\n${pr.body || ''}`;
+            const issueNumbers = new Set();
+
+            for (const m of text.matchAll(/\b(?:closes|closed|fixes|fixed|resolves|resolved)\s+#(\d+)\b/gi)) {
+              issueNumbers.add(Number(m[1]));
+            }
+            for (const m of (pr.title || '').matchAll(/\(#(\d+)\)/g)) {
+              issueNumbers.add(Number(m[1]));
+            }
+
+            if (issueNumbers.size === 0) {
+              core.info('No linked issue references found in PR title or body.');
+              return;
+            }
+
+            const mergeSha = (pr.merge_commit_sha || '').slice(0, 7);
+            const commentBody = `Merged via PR #${pr.number} (${pr.html_url}) into \`${pr.base.ref}\`${mergeSha ? ` (\`${mergeSha}\`)` : ''}.`;
+
+            for (const issueNumber of issueNumbers) {
+              if (issueNumber === pr.number) continue;
+              try {
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issueNumber,
+                  body: commentBody,
+                });
+                await github.rest.issues.update({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issueNumber,
+                  state: 'closed',
+                });
+                core.info(`Commented and closed issue #${issueNumber}.`);
+              } catch (err) {
+                core.warning(`Could not update issue #${issueNumber}: ${err.message}`);
+              }
+            }

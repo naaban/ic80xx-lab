@@ -1,0 +1,25 @@
+{
+  "version": "1.0.0",
+  "routes": {
+    "home": "/",
+    "learn": "/learn",
+    "pinout_explorer": "/learn/pinout",
+    "internal_diagram": "/learn/internals",
+    "instruction_ref": "/learn/instructions",
+    "modes_guide": "/learn/modes",
+    "quiz_hub": "/learn/quiz",
+    "lab": "/lab",
+    "asm_debugger": "/lab/asm",
+    "timer_lab": "/lab/timer",
+    "uart_lab": "/lab/uart",
+    "interrupt_lab": "/lab/interrupts",
+    "bus_timing": "/lab/bus-timing",
+    "scenarios": "/lab/scenarios",
+    "saved_experiments": "/lab/saved",
+    "calculators": "/calculators",
+    "calculator_detail": "/calculators/:calcId",
+    "settings": "/settings",
+    "feature_flags": "/settings/feature-flags",
+    "about": "/settings/about"
+  }
+}

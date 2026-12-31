@@ -1,0 +1,17 @@
+#!/bin/sh
+BRANCH="$(git symbolic-ref --short HEAD 2>/dev/null || git rev-parse --abbrev-ref HEAD 2>/dev/null || echo HEAD)"
+
+# Allow detached HEAD (CI/tags) and core integration/release branches.
+case "$BRANCH" in
+  HEAD|main|develop|release/*)
+    exit 0
+    ;;
+esac
+
+if ! printf '%s\n' "$BRANCH" | grep -Eq '^(feat|fix|chore|docs|test|refactor|perf|ci|build|style|hotfix)/[0-9]+-[a-z0-9._-]+$'; then
+  echo "ERROR: Branch name '$BRANCH' must include an issue ID."
+  echo "Allowed pattern: <type>/<issue-id>-<slug>"
+  echo "Example: feat/5-mcs51-vm-engine or fix/14-uart-baud-error-color"
+  echo "(Core branches main, develop, and release/* are allowed.)"
+  exit 1
+fi

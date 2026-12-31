@@ -1,0 +1,147 @@
+{
+  "version": "2.0.0",
+  "app": {
+    "name": "IC80XX-Lab",
+    "subtitle": "8051 & 80XX Microcontroller Lab",
+    "icon": "memory",
+    "androidAppId": "com.nortons.a8051microcontroller"
+  },
+  "shell": {
+    "destinations": [
+      { "id": "home", "label": "Home", "icon": "home_outlined", "selectedIcon": "home", "order": 1, "enabled": true },
+      { "id": "learn", "label": "Learn", "icon": "school_outlined", "selectedIcon": "school", "order": 2, "enabled": true },
+      { "id": "lab", "label": "Lab", "icon": "developer_board_outlined", "selectedIcon": "developer_board", "order": 3, "enabled": true },
+      { "id": "settings", "label": "Settings", "icon": "settings_outlined", "selectedIcon": "settings", "order": 4, "enabled": true }
+    ]
+  },
+  "layout": {
+    "homeModeColumnsXs": 2,
+    "homeModeColumnsMd": 4,
+    "learnGridColumnsXs": 2,
+    "learnGridColumnsMd": 3,
+    "showHeroChip": true,
+    "showProgressCard": true,
+    "showFeaturedScenarios": true,
+    "showSavedPreview": true
+  },
+  "chips": [
+    { "id": "8051", "name": "8051 (HMOS)", "family": "MCS-51", "package": "DIP-40", "romKb": 4, "ramBytes": 128, "timers": 2, "enabled": true, "phase": 1 },
+    { "id": "8052", "name": "8052", "family": "MCS-51", "package": "DIP-40", "romKb": 8, "ramBytes": 256, "timers": 3, "enabled": true, "phase": 1 },
+    { "id": "at89s51", "name": "AT89S51", "family": "MCS-51", "package": "DIP-40", "romKb": 4, "ramBytes": 128, "timers": 2, "enabled": true, "phase": 1 },
+    { "id": "8031", "name": "8031 (ROMless)", "family": "MCS-51", "package": "DIP-40", "romKb": 0, "ramBytes": 128, "timers": 2, "enabled": true, "phase": 1 },
+    { "id": "8085a", "name": "8085A", "family": "8085", "package": "DIP-40", "romKb": 0, "ramBytes": 0, "timers": 0, "enabled": false, "phase": 2 },
+    { "id": "8086", "name": "8086", "family": "x86", "package": "DIP-40", "romKb": 0, "ramBytes": 0, "timers": 0, "enabled": false, "phase": 2 },
+    { "id": "8255a", "name": "8255A PPI", "family": "Peripheral", "package": "DIP-40", "romKb": 0, "ramBytes": 0, "timers": 0, "enabled": false, "phase": 2 },
+    { "id": "8253", "name": "8253 / 8254 PIT", "family": "Peripheral", "package": "DIP-24", "romKb": 0, "ramBytes": 0, "timers": 3, "enabled": false, "phase": 3 }
+  ],
+  "categories": [
+    { "id": "learn", "name": "Learn", "description": "DIP-40 pinout, block diagram, ISA reference, and quizzes", "icon": "school", "colorHex": "#0F766E", "order": 1, "enabled": true },
+    { "id": "simulator", "name": "Simulation Lab", "description": "ASM VM, timers, UART, interrupts, and bus timing", "icon": "developer_board", "colorHex": "#D97706", "order": 2, "enabled": true },
+    { "id": "calculators", "name": "Calculators", "description": "Delay loops, baud solver, RC reset, LED budget & bit addr", "icon": "calculate", "colorHex": "#0284C7", "order": 3, "enabled": true },
+    { "id": "settings", "name": "Settings", "description": "Theme, default chip/crystal, flags, and data reset", "icon": "settings", "colorHex": "#64748B", "order": 4, "enabled": true }
+  ],
+  "features": [
+    {
+      "id": "pinout_explorer", "name": "DIP-40 Pinout", "description": "Interactive 8051/8052/AT89S51/8031 pins & electrical tips",
+      "category": "learn", "icon": "memory", "colorHex": "#0F766E", "order": 1, "enabled": true,
+      "features": {
+        "mistakesTip": { "id": "pinout_explorer:mistakesTip", "name": "Wiring Mistakes Tips", "enabled": true }
+      }
+    },
+    {
+      "id": "internal_diagram", "name": "Internal Architecture", "description": "Harvard ALU, PSW, DPTR, banks, IRAM/SFR & clock divider",
+      "category": "learn", "icon": "account_tree", "colorHex": "#0891B2", "order": 2, "enabled": true,
+      "features": {}
+    },
+    {
+      "id": "instruction_ref", "name": "ISA Reference", "description": "Searchable MCS-51 opcodes, bytes, cycles & PSW flags",
+      "category": "learn", "icon": "code", "colorHex": "#2563EB", "order": 3, "enabled": true,
+      "features": {}
+    },
+    {
+      "id": "modes_guide", "name": "Operating Modes", "description": "Memory map, addressing modes, EA#/PSEN# & port drive",
+      "category": "learn", "icon": "menu_book", "colorHex": "#0D9488", "order": 4, "enabled": true,
+      "features": {}
+    },
+    {
+      "id": "quiz_hub", "name": "Scenario Quiz", "description": "12 senior-EE debugging questions with explanations",
+      "category": "learn", "icon": "quiz", "colorHex": "#7C3AED", "order": 5, "enabled": true,
+      "features": {
+        "explanations": { "id": "quiz_hub:explanations", "name": "Instant Explanations", "enabled": true }
+      }
+    },
+    {
+      "id": "asm_debugger", "name": "ASM Step Debugger", "description": "Assemble, step cycle/instr, inspect SFR/IRAM & bench I/O",
+      "category": "simulator", "icon": "terminal", "colorHex": "#D97706", "order": 1, "enabled": true,
+      "features": {
+        "virtualBench": { "id": "asm_debugger:virtualBench", "name": "Virtual LEDs/Switches/7-Seg", "enabled": true },
+        "faultWarnings": { "id": "asm_debugger:faultWarnings", "name": "Hardware Fault Warnings", "enabled": true }
+      }
+    },
+    {
+      "id": "timer_lab", "name": "Timer / Counter Lab", "description": "TMOD/TCON Modes 0–3, reload & external pulses",
+      "category": "simulator", "icon": "timer", "colorHex": "#EA580C", "order": 2, "enabled": true,
+      "features": {
+        "externalCounter": { "id": "timer_lab:externalCounter", "name": "External C/T# Pulse Input", "enabled": true }
+      }
+    },
+    {
+      "id": "uart_lab", "name": "UART & Baud Lab", "description": "SCON/SMOD, 11.0592 vs 12 MHz error % & frame waveform",
+      "category": "simulator", "icon": "swap_horiz", "colorHex": "#0284C7", "order": 3, "enabled": true,
+      "features": {
+        "baudErrorMatrix": { "id": "uart_lab:baudErrorMatrix", "name": "Crystal Error Comparison", "enabled": true }
+      }
+    },
+    {
+      "id": "interrupt_lab", "name": "Interrupt Priority Lab", "description": "IE/IP preemption, polling order & vector jumps",
+      "category": "simulator", "icon": "bolt", "colorHex": "#DC2626", "order": 4, "enabled": true,
+      "features": {}
+    },
+    {
+      "id": "bus_timing", "name": "Bus Timing Analyzer", "description": "XTAL2, ALE, PSEN#, RD#, WR# & AD0–AD7 waveforms",
+      "category": "simulator", "icon": "graphic_eq", "colorHex": "#059669", "order": 5, "enabled": true,
+      "features": {
+        "movxDemo": { "id": "bus_timing:movxDemo", "name": "MOVX Skipped ALE Demo", "enabled": true }
+      }
+    },
+    {
+      "id": "scenarios", "name": "Scenarios & Faults", "description": "10 curated healthy & hardware-fault lab demos",
+      "category": "simulator", "icon": "science", "colorHex": "#9333EA", "order": 6, "enabled": true,
+      "features": {}
+    },
+    {
+      "id": "calculators", "name": "Engineering Calculators", "description": "Delay loop, TH/TL, RC reset, LED budget & bit address",
+      "category": "calculators", "icon": "calculate", "colorHex": "#0284C7", "order": 1, "enabled": true,
+      "features": {
+        "delayLoop": { "id": "calculators:delayLoop", "name": "DJNZ Delay Generator", "enabled": true },
+        "baudSolver": { "id": "calculators:baudSolver", "name": "Timer/Baud Solver", "enabled": true },
+        "resetRC": { "id": "calculators:resetRC", "name": "RC Reset & Crystal Cap", "enabled": true },
+        "ledBudget": { "id": "calculators:ledBudget", "name": "LED Sink Budget", "enabled": true },
+        "bitAddress": { "id": "calculators:bitAddress", "name": "Hex/Bit/SFR Converter", "enabled": true }
+      }
+    },
+    {
+      "id": "saved_experiments", "name": "Saved Experiments", "description": "Reload & manage saved ASM programs and notes",
+      "category": "simulator", "icon": "bookmark", "colorHex": "#0369A1", "order": 7, "enabled": true,
+      "features": {}
+    },
+    {
+      "id": "feature_flags", "name": "Feature Flags & Config", "description": "Inspect merged config, chips & toggle features",
+      "category": "settings", "icon": "tune", "colorHex": "#475569", "order": 1, "enabled": true,
+      "features": {}
+    }
+  ],
+  "admob": {
+    "enabled": false,
+    "ads": [
+      {
+        "id": "",
+        "testId": "ca-app-pub-3940256099942544/6300978111",
+        "type": "banner",
+        "page": "_all",
+        "cooldownSeconds": 0,
+        "enabled": false
+      }
+    ]
+  }
+}

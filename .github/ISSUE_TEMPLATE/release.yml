@@ -1,0 +1,46 @@
+name: Release Checklist
+description: Track an Android release build and Play Console promotion for com.nortons.a8051microcontroller
+title: "[release: ] "
+labels: ["type:release", "priority:P0"]
+body:
+  - type: input
+    id: release_branch
+    attributes:
+      label: Release Branch
+      value: release/ic80xx_lab_2.0.0
+    validations:
+      required: true
+  - type: input
+    id: tag
+    attributes:
+      label: Release Tag (aN / bN / rN)
+      placeholder: a1
+    validations:
+      required: true
+  - type: dropdown
+    id: track
+    attributes:
+      label: Play Console Track
+      options:
+        - internal
+        - alpha
+        - production
+    validations:
+      required: true
+  - type: input
+    id: version_code
+    attributes:
+      label: Android versionCode
+      placeholder: "10001"
+    validations:
+      required: true
+  - type: textarea
+    id: checklist
+    attributes:
+      label: Pre-Release Gates
+      value: |
+        - [ ] `flutter analyze` and `flutter test --reporter=compact` pass
+        - [ ] `./scripts/test_parse_release_tag.sh` and `./scripts/test_sync_issues_from_task_list.sh` pass
+        - [ ] AAB signer SHA-256 matches `8051.jks`
+        - [ ] `./scripts/verify_16kb_alignment.sh` passes with 0 64-bit failures
+        - [ ] Play deploy stays frozen / `draft` unless explicitly authorized

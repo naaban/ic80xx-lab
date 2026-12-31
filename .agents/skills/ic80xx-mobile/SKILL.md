@@ -1,0 +1,30 @@
+---
+name: ic80xx-mobile
+description: IC80XX-Lab Flutter mobile architecture, pure-Dart simulation isolation, 8051.jks signing hygiene, and 3-layer test conventions.
+---
+
+# IC80XX-Lab Mobile Guide
+
+## 1. Architecture Boundaries
+- `lib/core/` — typed JSON config, `FeatureFlagService`, `RouterConfigRegistry`, `SharedPreferences` settings provider.
+- `lib/ui_kit/` — decoupled design system tokens, theme extension, shell, and reusable primitives (no `lib/core/` imports).
+- `lib/features/simulator/domain/` — **pure Dart** (zero Flutter imports): MCS-51 assembler, cycle-accurate VM (with infinite-loop step-budget watchdog), Timer/UART/Interrupt/Bus Timing engines, engineering calculators, and curated scenarios.
+- `lib/features/*/presentation/` — Riverpod providers and screens consuming domain engines and `lib/ui_kit/`.
+- `lib/app/` — `Ic80xxLabApp` and isolated `AppRouter.createRouter()`.
+
+## 2. Electronics Accuracy & Safety Rules
+- Model classic NMOS/HMOS **12-clock machine cycle** (`T_mc = 12 / f_osc`).
+- Verify `PSW` flags (`CY`, `AC`, `OV`, `P`) on arithmetic/logical instructions.
+- Model **Port 0 open-drain** (external pull-up warning) and **P1–P3 quasi-bidirectional** current sinking (`I_OL`) vs weak sourcing.
+- Highlight **UART baud error** (`11.0592 MHz` = `0.00%`, `12 MHz` ≈ `8.51%` at 9600 bps, warn when `|error| > 2%`).
+- Clamp/validate extreme inputs (`f_osc <= 0`, `R <= 0`, `C <= 0`) and enforce a VM step watchdog so malformed loops (`SJMP $`) never freeze the UI thread.
+
+## 3. Signing Hygiene (`8051.jks`)
+- Package name (`applicationId` / `namespace`): `com.nortons.a8051microcontroller`.
+- Keep `8051.jks` untouched and git-ignored; never commit `android/key.properties` or passwords.
+- Use JDK 17 for local Android Gradle builds (`JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64`).
+
+## 4. Three-Layer Test Conventions
+1. Pure-Dart unit tests (`test/core/`, `test/features/simulator/domain/`).
+2. UI Kit & `360px` Light/Dark widget tests (`test/ui_kit/`).
+3. Widget E2E automation (`test/automation/`) using `AppRouter.createRouter(initialLocation: ...)` and mocked `SharedPreferences`.

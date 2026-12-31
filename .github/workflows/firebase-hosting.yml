@@ -1,0 +1,55 @@
+name: Deploy Firebase Hosting
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - 'release/**'
+    paths:
+      - 'public/**'
+      - 'firebase.json'
+      - '.firebaserc'
+      - '.github/workflows/firebase-hosting.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-hosting:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      HAS_SA: ${{ secrets.GCP_SERVICE_ACCOUNT_JSON != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate static hosting bundle
+        run: |
+          for f in public/index.html public/privacy-policy.html public/app-ads.txt public/ads.txt firebase.json .firebaserc; do
+            if [ ! -s "$f" ]; then
+              echo "ERROR: Missing or empty required hosting file: $f" >&2
+              exit 1
+            fi
+          done
+          if grep -rn "REPLACE_WITH_" public/; then
+            echo "ERROR: Unresolved placeholder found in public/" >&2
+            exit 1
+          fi
+          echo "Static hosting bundle validated cleanly."
+
+      - name: Check GCP service account secret
+        if: env.HAS_SA != 'true'
+        run: |
+          echo "::warning::Secret GCP_SERVICE_ACCOUNT_JSON is not configured yet. Skipping live deploy."
+
+      - name: Deploy to Firebase Hosting (live)
+        if: env.HAS_SA == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.GCP_SERVICE_ACCOUNT_JSON }}
+          channelId: live
+          projectId: ${{ vars.FIREBASE_PROJECT_ID || 'jeevlabs-eea86' }}
+          target: 80xx-lab

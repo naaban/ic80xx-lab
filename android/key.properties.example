@@ -1,0 +1,6 @@
+# Copy to android/key.properties (git-ignored!) for local release signing.
+# Never commit passwords or key.properties to version control.
+storePassword=REPLACE_WITH_STORE_PASSWORD
+keyPassword=REPLACE_WITH_KEY_PASSWORD
+keyAlias=nortons
+storeFile=../../8051.jks

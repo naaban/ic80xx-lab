@@ -1,0 +1,210 @@
+name: Release Build & Deploy (Android)
+
+permissions:
+  contents: write
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run release builder only (skip GitHub Release & Play upload)'
+        type: boolean
+        required: true
+        default: true
+      version_code:
+        description: 'Android versionCode / build number'
+        type: string
+        required: true
+        default: '10001'
+      build_name:
+        description: 'Optional semantic version override (leave blank to use pubspec.yaml)'
+        type: string
+        required: false
+        default: ''
+      run_tests:
+        description: 'Run flutter analyze & flutter test before building'
+        type: boolean
+        required: true
+        default: true
+      build_apk:
+        description: 'Also build standalone arm64 release APK (optional for manual testing)'
+        type: boolean
+        required: false
+        default: false
+      play_track:
+        description: 'Target Play track when unfrozen (internal, alpha, production)'
+        type: choice
+        required: true
+        default: 'internal'
+        options:
+          - internal
+          - alpha
+          - production
+      play_status:
+        description: 'Google Play release status (draft, completed, inProgress, halted)'
+        type: choice
+        required: false
+        default: 'draft'
+        options:
+          - draft
+          - completed
+          - inProgress
+          - halted
+  push:
+    tags:
+      - 'a*'
+      - 'b*'
+
+jobs:
+  build-and-upload:
+    runs-on: self-hosted
+    environment: production
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure local toolchain PATH
+        run: |
+          for dir in /opt/flutter/bin /home/naban/softwares/flutter/bin /home/ubuntu/development/flutter/bin /opt/android-sdk/platform-tools /home/naban/Android/Sdk/platform-tools /home/ubuntu/Android/Sdk/platform-tools; do
+            if [ -d "$dir" ]; then echo "$dir" >> "$GITHUB_PATH"; fi
+          done
+
+      - name: Parse release tag or manual input
+        id: tag_parser
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "version_code=${{ inputs.version_code }}" >> "$GITHUB_OUTPUT"
+            echo "play_track=${{ inputs.play_track }}" >> "$GITHUB_OUTPUT"
+            echo "play_status=${{ inputs.play_status || 'draft' }}" >> "$GITHUB_OUTPUT"
+            echo "dry_run=${{ inputs.dry_run }}" >> "$GITHUB_OUTPUT"
+            echo "build_name=${{ inputs.build_name }}" >> "$GITHUB_OUTPUT"
+            echo "run_tests=${{ inputs.run_tests }}" >> "$GITHUB_OUTPUT"
+            echo "build_apk=${{ inputs.build_apk || false }}" >> "$GITHUB_OUTPUT"
+            RAW_VER="${{ inputs.build_name }}"
+            if [ -z "$RAW_VER" ]; then
+              RAW_VER="$(awk '/^version:/ {print $2}' pubspec.yaml | cut -d'+' -f1)"
+            fi
+            echo "release_tag=v${RAW_VER}+${{ inputs.version_code }}" >> "$GITHUB_OUTPUT"
+            echo "release_name=${RAW_VER} (${{ inputs.version_code }})" >> "$GITHUB_OUTPUT"
+            if [ "${{ inputs.play_track }}" = "production" ]; then
+              echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
+
+          chmod +x scripts/parse_release_tag.sh
+          TAG="${GITHUB_REF#refs/tags/}"
+          PARSED="$(./scripts/parse_release_tag.sh "$TAG")"
+          VERSION_CODE="$(echo "$PARSED" | grep '^version_code=' | cut -d= -f2)"
+          PLAY_TRACK="$(echo "$PARSED" | grep '^play_track=' | cut -d= -f2)"
+          if [ "$PLAY_TRACK" = "production" ]; then
+            IS_PRE="false"
+          else
+            IS_PRE="true"
+          fi
+
+          RAW_VER="$(awk '/^version:/ {print $2}' pubspec.yaml | cut -d'+' -f1)"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "play_track=$PLAY_TRACK" >> "$GITHUB_OUTPUT"
+          echo "play_status=draft" >> "$GITHUB_OUTPUT"
+          echo "dry_run=true" >> "$GITHUB_OUTPUT"
+          echo "build_name=" >> "$GITHUB_OUTPUT"
+          echo "run_tests=true" >> "$GITHUB_OUTPUT"
+          echo "build_apk=false" >> "$GITHUB_OUTPUT"
+          echo "release_tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "release_name=${RAW_VER} (${VERSION_CODE}) — ${TAG}" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=$IS_PRE" >> "$GITHUB_OUTPUT"
+
+      - name: Configure Android signing keystore (8051.jks via CI secret)
+        run: |
+          if [ -n "${{ secrets.ANDROID_KEYSTORE }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE }}" | base64 -d > /tmp/upload-keystore.jks
+            cat <<EOF > android/key.properties
+          storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
+          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
+          storeFile=/tmp/upload-keystore.jks
+          EOF
+            echo "Configured release signing keystore."
+          else
+            rm -f android/key.properties
+            echo "ANDROID_KEYSTORE secret not set; refusing silent unsigned prod upload."
+            if [ "${{ steps.tag_parser.outputs.dry_run }}" != "true" ]; then
+              exit 1
+            fi
+          fi
+
+      - name: Run static analysis & tests
+        if: steps.tag_parser.outputs.run_tests == 'true'
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test --reporter=compact
+
+      - name: Build Android App Bundle (and optional arm64 APK)
+        run: |
+          BUILD_ARGS=(--build-number="${{ steps.tag_parser.outputs.version_code }}")
+          if [ -n "${{ steps.tag_parser.outputs.build_name }}" ]; then
+            BUILD_ARGS+=(--build-name="${{ steps.tag_parser.outputs.build_name }}")
+          fi
+          flutter build appbundle --release "${BUILD_ARGS[@]}"
+          if [ "${{ steps.tag_parser.outputs.build_apk }}" = "true" ]; then
+            flutter build apk --release --split-per-abi --target-platform android-arm64 "${BUILD_ARGS[@]}"
+          else
+            echo "Skipping standalone release APK build (build_apk=false)."
+          fi
+
+      - name: Verify release artifact signature & 16 KB page-size alignment
+        run: |
+          AAB="build/app/outputs/bundle/release/app-release.aab"
+          echo "=== AAB signer certificate DN & SHA-256 ==="
+          keytool -printcert -jarfile "$AAB" | grep -E "Owner:|Issuer:|Valid from:|SHA256:" || true
+          echo "=== 16 KB native library alignment gate ==="
+          chmod +x scripts/verify_16kb_alignment.sh
+          ./scripts/verify_16kb_alignment.sh "$AAB"
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-android-${{ steps.tag_parser.outputs.release_tag }}
+          path: |
+            build/app/outputs/bundle/release/*.aab
+            build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Create GitHub Tag & Release
+        if: steps.tag_parser.outputs.dry_run != 'true'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.tag_parser.outputs.release_tag }}
+          name: ${{ steps.tag_parser.outputs.release_name }}
+          target_commitish: ${{ github.sha }}
+          prerelease: ${{ steps.tag_parser.outputs.is_prerelease == 'true' }}
+          generate_release_notes: true
+          fail_on_unmatched_files: false
+          files: |
+            build/app/outputs/bundle/release/*.aab
+            build/app/outputs/flutter-apk/*.apk
+
+      - name: Production Play Console Deploy Gate (Frozen unless explicitly enabled)
+        env:
+          HAS_PLAY_SA: ${{ secrets.GCP_SERVICE_ACCOUNT_JSON != '' }}
+        if: >-
+          steps.tag_parser.outputs.dry_run != 'true' &&
+          vars.ENABLE_PLAY_UPLOAD == 'true' &&
+          vars.PRODUCTION_DEPLOY_FROZEN != 'true' &&
+          env.HAS_PLAY_SA == 'true'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GCP_SERVICE_ACCOUNT_JSON }}
+          packageName: com.nortons.a8051microcontroller
+          releaseFiles: build/app/outputs/bundle/release/app-release.aab
+          tracks: ${{ steps.tag_parser.outputs.play_track }}
+          status: ${{ steps.tag_parser.outputs.play_status }}
+
+      - name: Clean up temporary signing files and build intermediates
+        if: always()
+        run: rm -rf /tmp/upload-keystore.jks android/key.properties build/

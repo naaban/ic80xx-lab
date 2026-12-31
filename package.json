@@ -1,0 +1,11 @@
+{
+  "name": "ic80xx-lab",
+  "private": true,
+  "description": "IC80XX-Lab tooling and Git hooks",
+  "scripts": {
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7"
+  }
+}

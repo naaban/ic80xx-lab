@@ -1,0 +1,17 @@
+{
+  "app": {
+    "subtitle": "8051 & 80XX Lab (Dev)"
+  },
+  "admob": {
+    "enabled": false,
+    "ads": [
+      {
+        "id": "ca-app-pub-3940256099942544/6300978111",
+        "testId": "ca-app-pub-3940256099942544/6300978111",
+        "type": "banner",
+        "page": "_all",
+        "enabled": false
+      }
+    ]
+  }
+}

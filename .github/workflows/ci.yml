@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop, 'release/**']
+  pull_request:
+    branches: [main, develop, 'release/**']
+  workflow_dispatch:
+    inputs:
+      check_android_build:
+        description: 'Run Android debug compile check (deleted immediately after, no artifact stored)'
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scripts-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify release tag parser and issue sync scripts
+        run: |
+          chmod +x scripts/*.sh
+          ./scripts/test_parse_release_tag.sh
+          ./scripts/test_sync_issues_from_task_list.sh
+
+  analyze-and-test:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure local toolchain PATH
+        run: |
+          for dir in /opt/flutter/bin /home/naban/softwares/flutter/bin /home/ubuntu/development/flutter/bin /opt/android-sdk/platform-tools /home/naban/Android/Sdk/platform-tools /home/ubuntu/Android/Sdk/platform-tools; do
+            if [ -d "$dir" ]; then echo "$dir" >> "$GITHUB_PATH"; fi
+          done
+      - run: flutter --version
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test --reporter=compact
+
+  check-android-build:
+    needs: analyze-and-test
+    if: github.event_name == 'workflow_dispatch' && inputs.check_android_build == true
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure local toolchain PATH
+        run: |
+          for dir in /opt/flutter/bin /home/naban/softwares/flutter/bin /home/ubuntu/development/flutter/bin /opt/android-sdk/platform-tools /home/naban/Android/Sdk/platform-tools /home/ubuntu/Android/Sdk/platform-tools; do
+            if [ -d "$dir" ]; then echo "$dir" >> "$GITHUB_PATH"; fi
+          done
+      - run: flutter pub get
+      - run: flutter build apk --debug --split-per-abi --target-platform android-arm64
+      - name: Clean build output immediately
+        if: always()
+        run: rm -rf build/

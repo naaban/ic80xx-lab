@@ -1,0 +1,51 @@
+name: Bug Report
+description: Report a simulation accuracy, UI, routing, or crash bug in IC80XX-Lab
+title: "[bug: ] "
+labels: ["type:bug"]
+body:
+  - type: dropdown
+    id: module
+    attributes:
+      label: Affected Module
+      options:
+        - simulator/vm-engine
+        - simulator/assembler
+        - simulator/timers-uart
+        - simulator/interrupts
+        - simulator/bus-timing
+        - calculators
+        - learn-hub
+        - ui-kit
+        - config-router
+        - release-signing
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - P0
+        - P1
+        - P2
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction Steps
+      placeholder: |
+        1. Open Lab -> ...
+        2. Load scenario / program ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs Actual Behavior
+      placeholder: |
+        Expected (per Intel MCS-51 datasheet): ...
+        Actual: ...
+    validations:
+      required: true

@@ -1,0 +1,44 @@
+name: Feature Request
+description: Propose a new IC simulation mode, chip, calculator, or learning module
+title: "[feat: ] "
+labels: ["type:feature", "priority:P1"]
+body:
+  - type: dropdown
+    id: module
+    attributes:
+      label: Module / Chip Area
+      options:
+        - simulator/8051
+        - simulator/8085a
+        - simulator/8086
+        - simulator/8255a-8253
+        - calculators
+        - learn-hub
+        - ui-kit
+        - config-router
+        - testing
+    validations:
+      required: true
+  - type: input
+    id: branch
+    attributes:
+      label: Suggested Branch
+      placeholder: feat/<issue-id>-short-slug
+    validations:
+      required: false
+  - type: input
+    id: target
+    attributes:
+      label: Target Branch
+      value: develop
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      placeholder: |
+        - [ ] ...
+        - [ ] Pure-Dart unit tests & Light/Dark 360px widget tests added
+    validations:
+      required: true
