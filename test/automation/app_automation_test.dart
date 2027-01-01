@@ -71,6 +71,7 @@ void main() {
       '/lab/bus-timing',
       '/lab/8085',
       '/lab/8255',
+      '/lab/8253',
       '/lab/scenarios',
       '/lab/saved',
       '/calculators',

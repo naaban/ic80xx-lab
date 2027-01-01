@@ -32,7 +32,7 @@
     { "id": "8085a", "name": "8085A", "family": "8085", "package": "DIP-40", "romKb": 0, "ramBytes": 0, "timers": 0, "enabled": true, "phase": 2 },
     { "id": "8086", "name": "8086", "family": "x86", "package": "DIP-40", "romKb": 0, "ramBytes": 0, "timers": 0, "enabled": false, "phase": 2 },
     { "id": "8255a", "name": "8255A PPI", "family": "Peripheral", "package": "DIP-40", "romKb": 0, "ramBytes": 0, "timers": 0, "enabled": true, "phase": 2 },
-    { "id": "8253", "name": "8253 / 8254 PIT", "family": "Peripheral", "package": "DIP-24", "romKb": 0, "ramBytes": 0, "timers": 3, "enabled": false, "phase": 3 }
+    { "id": "8253", "name": "8253 / 8254 PIT", "family": "Peripheral", "package": "DIP-24", "romKb": 0, "ramBytes": 0, "timers": 3, "enabled": true, "phase": 3 }
   ],
   "categories": [
     { "id": "learn", "name": "Learn", "description": "DIP-40 pinout, block diagram, ISA reference, and quizzes", "icon": "school", "colorHex": "#0F766E", "order": 1, "enabled": true },
@@ -130,6 +130,11 @@
     {
       "id": "i8255_lab", "name": "8255A PPI Lab", "description": "Control word builder, Mode 0/1/2, BSR & bus decode",
       "category": "simulator", "icon": "cable", "colorHex": "#7C3AED", "order": 8, "enabled": true,
+      "features": {}
+    },
+    {
+      "id": "i8253_lab", "name": "8253 / 8254 PIT Lab", "description": "3-counter timer Modes 0–5 waveforms & DIP-24 pins",
+      "category": "simulator", "icon": "timer", "colorHex": "#0D9488", "order": 9, "enabled": true,
       "features": {}
     },
     {
