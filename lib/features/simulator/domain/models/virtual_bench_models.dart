@@ -170,7 +170,11 @@ class StepperMotorState extends Equatable {
 
   static StepperMotorState update(StepperMotorState prev, int portNibble) {
     final coils = portNibble & 0x0F;
+    // Ignore 8051 hardware reset state (P2=0xFF) before a stepper sequence begins.
     if (coils == 0 || coils == prev.activeCoils) return prev;
+    if (coils == 0x0F && prev.activeCoils == 0 && prev.stepCount == 0) {
+      return prev;
+    }
     if ((coils & 0x05) == 0x05 || (coils & 0x0A) == 0x0A) {
       return StepperMotorState(
         angleDeg: prev.angleDeg,

@@ -96,6 +96,8 @@ void main() {
       vm51.loadSource('MOV SP, #085H');
       vm51.run();
       expect(vm51.warnings.any((w) => w.code == 'STACK_OVERFLOW'), isTrue);
+      // Hardware reset P2=0xFF must not raise a false stepper coil fault
+      expect(vm51.warnings.any((w) => w.code == 'STEPPER_FAULT'), isFalse);
 
       final vm52 = Mcs51Vm(variant: Mcs51Variant.ic8052);
       vm52.loadSource('MOV SP, #085H');
