@@ -198,7 +198,7 @@ class _I8255LabScreenState extends State<I8255LabScreen> {
               Text('Group B: ${_state.groupBModeLabel}', style: AppTypography.bodyMd),
               const SizedBox(height: 4),
               Text(
-                'PA: ${_state.portAIsInput ? "IN" : "OUT"} · PB: ${_state.portBIsInput ? "IN" : "OUT"} · PCU: ${_state.portCUpperIsInput ? "IN" : "OUT"} · PCL: ${_state.portCLowerIsInput ? "IN" : "OUT"}',
+                'PA: ${_state.portADirectionLabel} · PB: ${_state.portBIsInput ? "IN" : "OUT"} · ${_state.portCDirectionLabel}',
                 style: AppTypography.mono.copyWith(fontSize: 12, color: brand.secondary),
               ),
             ],
@@ -212,13 +212,13 @@ class _I8255LabScreenState extends State<I8255LabScreen> {
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
-        _portSection('Port A (A1=0, A0=0)', 0, _state.portA, _state.portAIsInput),
-        _portSection('Port B (A1=0, A0=1)', 1, _state.portB, _state.portBIsInput),
+        _portSection('Port A (A1=0, A0=0)', 0, _state.portA, _state.portADirectionLabel),
+        _portSection('Port B (A1=0, A0=1)', 1, _state.portB, _state.portBIsInput ? 'INPUT' : 'OUTPUT'),
         _portSection(
           'Port C (A1=1, A0=0)',
           2,
           _state.portC,
-          _state.portCUpperIsInput || _state.portCLowerIsInput,
+          _state.portCDirectionLabel,
         ),
         if (_state.warning != null)
           Padding(
@@ -233,11 +233,11 @@ class _I8255LabScreenState extends State<I8255LabScreen> {
     );
   }
 
-  Widget _portSection(String title, int portIdx, int value, bool isInput) {
+  Widget _portSection(String title, int portIdx, int value, String dirLabel) {
     final brand = context.brand;
     final ok = AppColors.adaptForDark(AppColors.success, isDark: brand.isDark);
     return InstrumentSection(
-      title: '$title — ${isInput ? "INPUT" : "OUTPUT"} (${_h2(value)})',
+      title: '$title — $dirLabel (${_h2(value)})',
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
       child: Wrap(
         spacing: 6,

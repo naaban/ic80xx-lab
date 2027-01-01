@@ -36,10 +36,16 @@ class I8255State extends Equatable {
 
   int get groupBMode => ((controlWord >> 2) & 0x01) == 0 ? 0 : 1;
 
+  bool get portAIsBidirectional => groupAMode == 2;
   bool get portAIsInput => groupAMode == 2 ? false : ((controlWord >> 4) & 1) == 1;
   bool get portCUpperIsInput => ((controlWord >> 3) & 1) == 1;
   bool get portBIsInput => ((controlWord >> 1) & 1) == 1;
   bool get portCLowerIsInput => (controlWord & 1) == 1;
+
+  String get portADirectionLabel =>
+      portAIsBidirectional ? 'BI-DIR' : (portAIsInput ? 'IN' : 'OUT');
+  String get portCDirectionLabel =>
+      'PCU:${portCUpperIsInput ? "IN" : "OUT"}/PCL:${portCLowerIsInput ? "IN" : "OUT"}';
 
   String get groupAModeLabel => switch (groupAMode) {
         0 => 'Mode 0 (Basic I/O)',
@@ -170,9 +176,11 @@ class I8255Engine {
           portB: state.portB,
           portC: state.portC,
           lastOperation: 'OUT PA ← ${_h2(v)}',
-          warning: state.portAIsInput
-              ? 'Port A is INPUT — written byte sits in latch until PA is set to Output.'
-              : null,
+          warning: state.portAIsBidirectional
+              ? 'Mode 2: Port A is bidirectional — writes output via OBFA#/ACKA# handshaking.'
+              : (state.portAIsInput
+                  ? 'Port A is INPUT — written byte sits in latch until PA is set to Output.'
+                  : null),
         );
       case 1:
         return I8255State(

@@ -51,7 +51,22 @@ void main() {
       );
       final s = I8255Engine.writeControlWord(I8255State.reset(), cw);
       expect(s.groupAMode, 2);
+      expect(s.portAIsBidirectional, isTrue);
+      expect(s.portADirectionLabel, 'BI-DIR');
       expect(s.warning, contains('PC3–PC7'));
+    });
+
+    test('Port C split direction label reports PCU and PCL independently', () {
+      final cw = I8255Engine.buildIoControlWord(
+        groupAMode: 0,
+        portAInput: false,
+        portCUpperInput: true,
+        groupBMode: 0,
+        portBInput: false,
+        portCLowerInput: false,
+      );
+      final s = I8255Engine.writeControlWord(I8255State.reset(), cw);
+      expect(s.portCDirectionLabel, 'PCU:IN/PCL:OUT');
     });
 
     test('I/O Mode Set clears output latches to 00H', () {
