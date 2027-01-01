@@ -28,6 +28,7 @@ class IconRegistry {
     'calculate': Icons.calculate_rounded,
     'bookmark': Icons.bookmark_outline_rounded,
     'tune': Icons.tune_rounded,
+    'cable': Icons.cable_rounded,
     'info': Icons.info_outline_rounded,
     'widgets': Icons.widgets_outlined,
   };

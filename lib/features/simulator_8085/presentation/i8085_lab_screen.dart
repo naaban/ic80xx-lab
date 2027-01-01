@@ -27,7 +27,6 @@ class _I8085LabScreenState extends State<I8085LabScreen> {
   I8085AssemblyResult _asm = I8085Assembler.assemble(I8085Scenarios.all.first.source);
   _I8085Tab _tab = _I8085Tab.debugger;
   String _isaQuery = '';
-  int _inPort00 = 0x00;
 
   @override
   void initState() {
@@ -69,8 +68,7 @@ class _I8085LabScreenState extends State<I8085LabScreen> {
 
   void _toggleInPortBit(int bit) {
     setState(() {
-      _inPort00 ^= (1 << bit);
-      _vm.ioPorts[0] = _inPort00 & 0xFF;
+      _vm.ioPorts[0] ^= (1 << bit);
     });
   }
 

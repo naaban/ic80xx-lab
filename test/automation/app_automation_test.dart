@@ -70,6 +70,7 @@ void main() {
       '/lab/interrupts',
       '/lab/bus-timing',
       '/lab/8085',
+      '/lab/8255',
       '/lab/scenarios',
       '/lab/saved',
       '/calculators',
