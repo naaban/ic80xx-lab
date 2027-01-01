@@ -52,6 +52,7 @@ Operational checks:
   ```
 - Cancel stale queued `CI` runs before dispatching `release-build.yml` so the single runner starts the release build immediately.
 - Cold ARM64 `bundleRelease` builds take ~15–20 min (due to `qemu-binfmt` x86_64 `gen_snapshot`/`aapt2`); warm Gradle/pub cache runs are faster.
+- Gradle JVM heap is capped to **2 GB** (`-Xmx2G -XX:MaxMetaspaceSize=1G -XX:ReservedCodeCacheSize=256m`) in both `android/gradle.properties` and `/home/runner/.gradle/gradle.properties` so `ic80xx-oracle-runner` shares `oracle.large` RAM safely alongside other active runners.
 
 ## 4. Pre-Release Quality & Compliance Gates
 1. `flutter analyze && flutter test --reporter=compact`
