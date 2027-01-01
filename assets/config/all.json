@@ -29,7 +29,7 @@
     { "id": "8052", "name": "8052", "family": "MCS-51", "package": "DIP-40", "romKb": 8, "ramBytes": 256, "timers": 3, "enabled": true, "phase": 1 },
     { "id": "at89s51", "name": "AT89S51", "family": "MCS-51", "package": "DIP-40", "romKb": 4, "ramBytes": 128, "timers": 2, "enabled": true, "phase": 1 },
     { "id": "8031", "name": "8031 (ROMless)", "family": "MCS-51", "package": "DIP-40", "romKb": 0, "ramBytes": 128, "timers": 2, "enabled": true, "phase": 1 },
-    { "id": "8085a", "name": "8085A", "family": "8085", "package": "DIP-40", "romKb": 0, "ramBytes": 0, "timers": 0, "enabled": false, "phase": 2 },
+    { "id": "8085a", "name": "8085A", "family": "8085", "package": "DIP-40", "romKb": 0, "ramBytes": 0, "timers": 0, "enabled": true, "phase": 2 },
     { "id": "8086", "name": "8086", "family": "x86", "package": "DIP-40", "romKb": 0, "ramBytes": 0, "timers": 0, "enabled": false, "phase": 2 },
     { "id": "8255a", "name": "8255A PPI", "family": "Peripheral", "package": "DIP-40", "romKb": 0, "ramBytes": 0, "timers": 0, "enabled": false, "phase": 2 },
     { "id": "8253", "name": "8253 / 8254 PIT", "family": "Peripheral", "package": "DIP-24", "romKb": 0, "ramBytes": 0, "timers": 3, "enabled": false, "phase": 3 }
@@ -42,7 +42,7 @@
   ],
   "features": [
     {
-      "id": "pinout_explorer", "name": "DIP-40 Pinout", "description": "Interactive 8051/8052/AT89S51/8031 pins & electrical tips",
+      "id": "pinout_explorer", "name": "DIP-40 Pinout", "description": "Interactive 8051/8052/AT89S51/8031/8085A pins & tips",
       "category": "learn", "icon": "memory", "colorHex": "#0F766E", "order": 1, "enabled": true,
       "features": {
         "mistakesTip": { "id": "pinout_explorer:mistakesTip", "name": "Wiring Mistakes Tips", "enabled": true }
@@ -117,6 +117,15 @@
       "id": "scenarios", "name": "Scenarios & Faults", "description": "10 curated healthy & hardware-fault lab demos",
       "category": "simulator", "icon": "science", "colorHex": "#9333EA", "order": 6, "enabled": true,
       "features": {}
+    },
+    {
+      "id": "i8085_lab", "name": "8085A Microprocessor Lab", "description": "8085A ASM VM, SIM/RIM interrupts, I/O & HEX disasm",
+      "category": "simulator", "icon": "memory", "colorHex": "#0891B2", "order": 7, "enabled": true,
+      "features": {
+        "interrupts": { "id": "i8085_lab:interrupts", "name": "SIM/RIM & TRAP Interrupts", "enabled": true },
+        "intelHex": { "id": "i8085_lab:intelHex", "name": "Intel HEX & Disassembler", "enabled": true },
+        "isaRef": { "id": "i8085_lab:isaRef", "name": "8085A ISA Reference", "enabled": true }
+      }
     },
     {
       "id": "calculators", "name": "Engineering Calculators", "description": "Delay loop, TH/TL, RC reset, LED budget & bit address",

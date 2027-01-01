@@ -20,6 +20,7 @@ import '../features/simulator/presentation/saved_experiments_screen.dart';
 import '../features/simulator/presentation/scenarios_screen.dart';
 import '../features/simulator/presentation/timer_lab_screen.dart';
 import '../features/simulator/presentation/uart_lab_screen.dart';
+import '../features/simulator_8085/presentation/i8085_lab_screen.dart';
 import '../ui_kit/shell/ic80xx_shell.dart';
 import '../ui_kit/widgets/primitives.dart';
 
@@ -167,6 +168,10 @@ class AppRouter {
         GoRoute(
           path: _r('bus_timing'),
           builder: (_, __) => _guard('bus_timing', const BusTimingScreen()),
+        ),
+        GoRoute(
+          path: _r('i8085_lab'),
+          builder: (_, __) => _guard('i8085_lab', const I8085LabScreen()),
         ),
         GoRoute(
           path: _r('scenarios'),

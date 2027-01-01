@@ -77,6 +77,18 @@ export async function run(driver, context) {
     driver.goBack();
   }, context);
 
+  await runRoutedCase(driver, moduleName, 'i8085_lab', async () => {
+    driver.tap(/8085A Microprocessor Lab/i, { scroll: true });
+    driver.assertVisible(/8085A Scenario/i);
+    driver.tap(/^Run$/i);
+    driver.assertVisible(/HLT/i);
+    driver.tap(/INT & I\/O/i);
+    driver.assertVisible(/TRAP > 7\.5 > 6\.5 > 5\.5/i);
+    driver.tap(/HEX \/ Disasm/i);
+    driver.assertVisible(/:00000001FF/i);
+    driver.goBack();
+  }, context);
+
   await runRoutedCase(driver, moduleName, 'scenarios', async () => {
     driver.tap(/Scenarios & Faults/i, { scroll: true });
     driver.assertVisible(/Scenarios & Fault Demos/i);
