@@ -145,13 +145,15 @@ jobs:
 
       - name: Build Android App Bundle (and optional arm64 APK)
         run: |
+          set -o pipefail
           BUILD_ARGS=(--build-number="${{ steps.tag_parser.outputs.version_code }}")
           if [ -n "${{ steps.tag_parser.outputs.build_name }}" ]; then
             BUILD_ARGS+=(--build-name="${{ steps.tag_parser.outputs.build_name }}")
           fi
-          flutter build appbundle --release "${BUILD_ARGS[@]}"
+          (cd android && ./gradlew --stop) || true
+          flutter build appbundle --release "${BUILD_ARGS[@]}" 2>&1 | tee /tmp/flutter_bundle.log
           if [ "${{ steps.tag_parser.outputs.build_apk }}" = "true" ]; then
-            flutter build apk --release --split-per-abi --target-platform android-arm64 "${BUILD_ARGS[@]}"
+            flutter build apk --release --split-per-abi --target-platform android-arm64 "${BUILD_ARGS[@]}" 2>&1 | tee -a /tmp/flutter_bundle.log
           else
             echo "Skipping standalone release APK build (build_apk=false)."
           fi
