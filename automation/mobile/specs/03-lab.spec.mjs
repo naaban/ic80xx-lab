@@ -12,6 +12,15 @@ export async function run(driver, context) {
     driver.tap(/^Run$/i);
     driver.assertVisible(/L9: SJMP|0008/i);
     driver.screenshot('03_asm_debugger.png');
+    driver.tap(/^Bench$/i);
+    driver.assertVisible(/LEDs & I\/O/i);
+    driver.tap(/LCD 16×2/i);
+    driver.tap(/Demo Text/i);
+    driver.assertVisible(/IC80XX Lab Ready/i);
+    driver.tap(/^HEX$/i);
+    driver.assertVisible(/GENERATED INTEL HEX/i);
+    driver.tap(/^Disasm$/i);
+    driver.assertVisible(/MOV A, #55H/i);
     driver.goBack();
   }, context);
 

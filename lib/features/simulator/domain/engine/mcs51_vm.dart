@@ -1,15 +1,49 @@
 import '../models/ic80xx_models.dart';
+import '../models/virtual_bench_models.dart';
 import 'mcs51_assembler.dart';
+import 'mcs51_disassembler.dart';
+import 'mcs51_intel_hex.dart';
 
-/// Deterministic pure-Dart MCS-51 virtual machine supporting step-by-instruction,
-/// cycle tracking, SFR/PSW flag diffs, IRAM/XRAM, stack warnings, breakpoints,
-/// and an infinite-loop watchdog budget.
+class _VmSnapshot {
+  _VmSnapshot({
+    required this.iram,
+    required this.sfr,
+    required this.xram,
+    required this.serialTxLen,
+    required this.pc,
+    required this.totalCycles,
+    required this.executedInstructions,
+    required this.lastPswChangedMask,
+    required this.halted,
+    required this.lastTrace,
+    required this.lastDelta,
+    required this.stepper,
+  });
+
+  final List<int> iram;
+  final List<int> sfr;
+  final Map<int, int> xram;
+  final int serialTxLen;
+  final int pc;
+  final int totalCycles;
+  final int executedInstructions;
+  final int lastPswChangedMask;
+  final bool halted;
+  final String? lastTrace;
+  final String? lastDelta;
+  final StepperMotorState stepper;
+}
+
+/// Deterministic pure-Dart MCS-51 virtual machine with Step Back (undo ring buffer),
+/// Step Over, plain-English delta traces, Intel HEX loading, coupled Timer/Interrupt
+/// ticking, breakpoints, step-budget watchdog, and virtual bench peripherals.
 class Mcs51Vm {
   Mcs51Vm({
     this.variant = Mcs51Variant.ic8051,
     this.crystalHz = 11059200,
     this.ledActiveLow = true,
     this.port0HasPullUp = true,
+    this.maxUndoSteps = 200,
   }) {
     reset();
   }
@@ -18,21 +52,24 @@ class Mcs51Vm {
   double crystalHz;
   bool ledActiveLow;
   bool port0HasPullUp;
+  final int maxUndoSteps;
 
-  /// Internal RAM (`0x00..0xFF` for 8052; `0x00..0x7F` used on 8051).
   final List<int> iram = List.filled(256, 0);
-
-  /// SFR space mapped at `0x80..0xFF` (indexed by `addr - 0x80`).
   final List<int> sfr = List.filled(128, 0);
-
-  /// External RAM (`MOVX`).
   final Map<int, int> xram = {};
-
-  /// Serial TX output history.
   final List<int> serialTxLog = [];
-
-  /// Serial RX FIFO buffer.
   final List<int> serialRxQueue = [];
+  final List<_VmSnapshot> _history = [];
+
+  final Hd44780Lcd lcd = Hd44780Lcd();
+  StepperMotorState stepper = const StepperMotorState(
+    angleDeg: 0,
+    activeCoils: 0,
+    stepCount: 0,
+    faultMessage: null,
+  );
+  (int row, int col)? pressedKeypadKey;
+  final List<int> portInputMasks = [0xFF, 0xFF, 0xFF, 0xFF];
 
   int pc = 0;
   int totalCycles = 0;
@@ -42,11 +79,9 @@ class Mcs51Vm {
   bool watchdogTripped = false;
   String? lastError;
   String? lastTrace;
+  String? lastDelta;
   final Set<int> breakpoints = {};
   final List<HardwareWarning> warnings = [];
-
-  /// Optional external switch inputs pressed by user (0 = pulled low).
-  final List<int> portInputMasks = [0xFF, 0xFF, 0xFF, 0xFF];
 
   AssemblyProgram _program = const AssemblyProgram(
     instructions: [],
@@ -55,10 +90,11 @@ class Mcs51Vm {
     dataTable: {},
     errors: [],
   );
-
   Map<int, ParsedInstruction> _addrToInstr = {};
 
   AssemblyProgram get program => _program;
+  bool get canStepBack => _history.isNotEmpty;
+  int get historyDepth => _history.length;
 
   double get machineCycleUs => 12.0 / crystalHz * 1e6;
   double get elapsedUs => totalCycles * machineCycleUs;
@@ -99,29 +135,41 @@ class Mcs51Vm {
   int get registerBank => (readSfr(Mcs51Sfr.psw) >> 3) & 0x03;
 
   int getPort(int port) {
-    switch (port) {
-      case 0:
-        return readSfr(Mcs51Sfr.p0);
-      case 1:
-        return readSfr(Mcs51Sfr.p1);
-      case 2:
-        return readSfr(Mcs51Sfr.p2);
-      case 3:
-        return readSfr(Mcs51Sfr.p3);
-      default:
-        return 0xFF;
+    final latch = switch (port) {
+      0 => readSfr(Mcs51Sfr.p0),
+      1 => readSfr(Mcs51Sfr.p1),
+      2 => readSfr(Mcs51Sfr.p2),
+      3 => readSfr(Mcs51Sfr.p3),
+      _ => 0xFF,
+    };
+    var val = latch & portInputMasks[port.clamp(0, 3)];
+    if (port == 2) {
+      val = Keypad4x4.applyKeyToPort(
+        portLatch: val,
+        pressedKey: pressedKeypadKey,
+      );
     }
+    return val;
   }
 
   ParsedInstruction? get currentInstruction => _addrToInstr[pc];
+
+  String exportIntelHex() => Mcs51IntelHex.encode(_program.dataTable);
 
   void reset() {
     iram.fillRange(0, iram.length, 0);
     sfr.fillRange(0, sfr.length, 0);
     xram.clear();
     serialTxLog.clear();
+    _history.clear();
     warnings.clear();
-    // Official MCS-51 reset defaults
+    lcd.reset();
+    stepper = const StepperMotorState(
+      angleDeg: 0,
+      activeCoils: 0,
+      stepCount: 0,
+      faultMessage: null,
+    );
     writeSfr(Mcs51Sfr.sp, 0x07);
     writeSfr(Mcs51Sfr.p0, 0xFF);
     writeSfr(Mcs51Sfr.p1, 0xFF);
@@ -137,16 +185,54 @@ class Mcs51Vm {
     watchdogTripped = false;
     lastError = null;
     lastTrace = 'Reset complete (SP=07H, P0–P3=FFH)';
+    lastDelta = null;
     _refreshHardwareWarnings();
   }
 
   AssemblyProgram loadSource(String source) {
     _program = Mcs51Assembler.assemble(source);
-    _addrToInstr = {
-      for (final ins in _program.instructions) ins.address: ins,
-    };
+    _addrToInstr = {for (final ins in _program.instructions) ins.address: ins};
     reset();
     return _program;
+  }
+
+  /// Parses Intel HEX, disassembles into instructions, and loads into ROM.
+  IntelHexParseResult loadIntelHex(String hexSource) {
+    final parsed = Mcs51IntelHex.decode(hexSource);
+    if (!parsed.isValid) return parsed;
+    final dis = Mcs51Disassembler.disassemble(parsed.memory);
+    final insList = <ParsedInstruction>[];
+    for (var i = 0; i < dis.length; i++) {
+      final line = dis[i];
+      final parts = line.mnemonic.split(RegExp(r'\s+'));
+      final op = parts.first.toUpperCase();
+      final rest = parts.length > 1 ? parts.sublist(1).join(' ') : '';
+      final ops = rest.isEmpty
+          ? const <String>[]
+          : rest.split(',').map((s) => s.trim()).toList();
+      insList.add(
+        ParsedInstruction(
+          lineNumber: i + 1,
+          address: line.address,
+          rawText: line.mnemonic,
+          mnemonic: op,
+          operands: ops,
+          bytes: line.bytes.length,
+          machineCycles: (op == 'MUL' || op == 'DIV') ? 4 : (line.bytes.length >= 3 ? 2 : 1),
+        ),
+      );
+    }
+    _program = AssemblyProgram(
+      instructions: insList,
+      labels: const {},
+      equates: const {},
+      dataTable: Map<int, int>.from(parsed.memory),
+      errors: const [],
+    );
+    _addrToInstr = {for (final ins in insList) ins.address: ins};
+    reset();
+    lastTrace = 'Loaded Intel HEX (${parsed.memory.length} bytes, ${parsed.recordCount} records)';
+    return parsed;
   }
 
   int readSfr(int addr) {
@@ -161,36 +247,91 @@ class Mcs51Vm {
     if (addr == Mcs51Sfr.acc) _updateParity();
     if (addr == Mcs51Sfr.sbuf) {
       serialTxLog.add(byte);
-      // Set TI flag (SCON.1)
-      sfr[Mcs51Sfr.scon - 0x80] |= 0x02;
+      sfr[Mcs51Sfr.scon - 0x80] |= 0x02; // Set TI flag
+    }
+    if (addr == Mcs51Sfr.p2) {
+      stepper = StepperMotorState.update(stepper, byte);
+    }
+    // Feed HD44780 LCD when P3 control lines (`RS=P3.5, RW=P3.6, EN=P3.7`) toggle with P1 data bus
+    if (addr == Mcs51Sfr.p3 || addr == Mcs51Sfr.p1) {
+      final p3 = readSfr(Mcs51Sfr.p3);
+      lcd.updatePins(
+        rs: (p3 >> 5) & 1,
+        rw: (p3 >> 6) & 1,
+        en: (p3 >> 7) & 1,
+        data: readSfr(Mcs51Sfr.p1),
+      );
     }
   }
 
-  void _updateParity() {
-    var count = 0;
-    var v = readSfr(Mcs51Sfr.acc);
-    while (v != 0) {
-      count += v & 1;
-      v >>= 1;
+  void _pushSnapshot() {
+    if (_history.length >= maxUndoSteps) {
+      _history.removeAt(0);
     }
-    const pswIdx = Mcs51Sfr.psw - 0x80;
-    if (count.isOdd) {
-      sfr[pswIdx] |= 0x01;
-    } else {
-      sfr[pswIdx] &= ~0x01;
-    }
+    _history.add(
+      _VmSnapshot(
+        iram: List<int>.from(iram),
+        sfr: List<int>.from(sfr),
+        xram: Map<int, int>.from(xram),
+        serialTxLen: serialTxLog.length,
+        pc: pc,
+        totalCycles: totalCycles,
+        executedInstructions: executedInstructions,
+        lastPswChangedMask: lastPswChangedMask,
+        halted: halted,
+        lastTrace: lastTrace,
+        lastDelta: lastDelta,
+        stepper: stepper,
+      ),
+    );
   }
 
-  void _setPswBit(int bit, bool on) {
-    const pswIdx = Mcs51Sfr.psw - 0x80;
-    if (on) {
-      sfr[pswIdx] |= (1 << bit);
-    } else {
-      sfr[pswIdx] &= ~(1 << bit);
+  /// Rewinds the VM by one instruction cleanly using the snapshot ring buffer.
+  bool stepBack() {
+    if (_history.isEmpty) return false;
+    final snap = _history.removeLast();
+    for (var i = 0; i < 256; i++) {
+      iram[i] = snap.iram[i];
     }
+    for (var i = 0; i < 128; i++) {
+      sfr[i] = snap.sfr[i];
+    }
+    xram
+      ..clear()
+      ..addAll(snap.xram);
+    if (serialTxLog.length > snap.serialTxLen) {
+      serialTxLog.removeRange(snap.serialTxLen, serialTxLog.length);
+    }
+    pc = snap.pc;
+    totalCycles = snap.totalCycles;
+    executedInstructions = snap.executedInstructions;
+    lastPswChangedMask = snap.lastPswChangedMask;
+    halted = snap.halted;
+    watchdogTripped = false;
+    lastTrace = '↶ Undid step → PC=${_hex4(pc)}H';
+    lastDelta = snap.lastDelta;
+    stepper = snap.stepper;
+    _refreshHardwareWarnings();
+    return true;
   }
 
-  /// Runs up to [maxSteps] instructions, stopping on breakpoint, halt, or watchdog.
+  /// Steps over `LCALL`/`ACALL` until execution returns to `nextPc` (or watchdog limit).
+  int stepOver({int maxSteps = 500}) {
+    final ins = _addrToInstr[pc];
+    if (ins == null) return 0;
+    if (ins.mnemonic != 'LCALL' && ins.mnemonic != 'ACALL') {
+      return step() ? 1 : 0;
+    }
+    final returnPc = ins.address + ins.bytes;
+    var steps = 0;
+    while (steps < maxSteps && !halted) {
+      if (!step()) break;
+      steps++;
+      if (pc == returnPc) break;
+    }
+    return steps;
+  }
+
   int run({int maxSteps = 2000}) {
     var steps = 0;
     while (steps < maxSteps && !halted) {
@@ -206,7 +347,8 @@ class Mcs51Vm {
       warnings.add(
         HardwareWarning(
           code: 'WATCHDOG',
-          message: 'Step budget ($maxSteps instructions) reached — paused to prevent UI freeze (possible infinite loop like SJMP \$).',
+          message:
+              'Step budget ($maxSteps instructions) reached — paused to prevent UI freeze.',
         ),
       );
     }
@@ -222,6 +364,11 @@ class Mcs51Vm {
       return false;
     }
 
+    _pushSnapshot();
+    final prevAcc = acc;
+    final prevB = b;
+    final prevSp = sp;
+    final prevP1 = readSfr(Mcs51Sfr.p1);
     final prevPsw = readSfr(Mcs51Sfr.psw);
     final nextPc = ins.address + ins.bytes;
     var targetPc = nextPc;
@@ -237,15 +384,12 @@ class Mcs51Vm {
           _execMov(ops[0], ops[1]);
         case 'MOVC':
           final base = ops[1].toUpperCase().contains('DPTR') ? dptr : nextPc;
-          final key = (base + acc) & 0xFFFF;
-          acc = _program.dataTable[key] ?? 0;
+          acc = _program.dataTable[(base + acc) & 0xFFFF] ?? 0;
         case 'MOVX':
           if (ops[0].toUpperCase() == 'A') {
-            final addr = _resolveMovxAddr(ops[1]);
-            acc = xram[addr] ?? 0;
+            acc = xram[_resolveMovxAddr(ops[1])] ?? 0;
           } else {
-            final addr = _resolveMovxAddr(ops[0]);
-            xram[addr] = acc;
+            xram[_resolveMovxAddr(ops[0])] = acc;
           }
         case 'PUSH':
           final v = _readDirect(_resolveDirectAddr(ops[0]));
@@ -297,15 +441,13 @@ class Mcs51Vm {
           _execDa();
         case 'ANL':
           if (ops[0].toUpperCase() == 'C') {
-            final bit = _readBitOperand(ops[1]);
-            carry = carry && bit;
+            carry = carry && _readBitOperand(ops[1]);
           } else {
             _writeOperand(ops[0], _readOperand(ops[0]) & _readOperand(ops[1]));
           }
         case 'ORL':
           if (ops[0].toUpperCase() == 'C') {
-            final bit = _readBitOperand(ops[1]);
-            carry = carry || bit;
+            carry = carry || _readBitOperand(ops[1]);
           } else {
             _writeOperand(ops[0], _readOperand(ops[0]) | _readOperand(ops[1]));
           }
@@ -342,7 +484,7 @@ class Mcs51Vm {
         case 'SJMP':
         case 'LJMP':
         case 'AJMP':
-          if (ops[0].trim() == '\$') {
+          if (ops[0].trim() == r'$') {
             halted = true;
             targetPc = ins.address;
           } else {
@@ -398,13 +540,101 @@ class Mcs51Vm {
     }
 
     _updateParity();
-    lastPswChangedMask = prevPsw ^ readSfr(Mcs51Sfr.psw);
+    final newPsw = readSfr(Mcs51Sfr.psw);
+    lastPswChangedMask = prevPsw ^ newPsw;
     pc = targetPc;
     totalCycles += ins.machineCycles;
     executedInstructions += 1;
+
+    // Couple internal Timer 0/1 ticking into the VM machine-cycle clock
+    _tickHardwareTimers(ins.machineCycles);
+
+    // Build plain-English delta trace
+    final deltas = <String>[];
+    if (acc != prevAcc) deltas.add('ACC: ${_hex2(prevAcc)}→${_hex2(acc)}');
+    if (b != prevB) deltas.add('B: ${_hex2(prevB)}→${_hex2(b)}');
+    if (sp != prevSp) deltas.add('SP: ${_hex2(prevSp)}→${_hex2(sp)}');
+    if (readSfr(Mcs51Sfr.p1) != prevP1) {
+      deltas.add('P1: ${_hex2(prevP1)}→${_hex2(readSfr(Mcs51Sfr.p1))}');
+    }
+    if (lastPswChangedMask != 0) {
+      if ((lastPswChangedMask & 0x80) != 0) deltas.add('CY→${carry ? 1 : 0}');
+      if ((lastPswChangedMask & 0x04) != 0) deltas.add('OV→${overflow ? 1 : 0}');
+    }
+    lastDelta = deltas.isEmpty ? 'No register deltas' : deltas.join(' · ');
     lastTrace = 'L${ins.lineNumber}: ${ins.rawText}  (+${ins.machineCycles} MC)';
     _refreshHardwareWarnings();
     return true;
+  }
+
+  void _tickHardwareTimers(int cycles) {
+    final tcon = readSfr(Mcs51Sfr.tcon);
+    final tmod = readSfr(Mcs51Sfr.tmod);
+    final ie = readSfr(Mcs51Sfr.ie);
+
+    // Timer 0 (TR0 = TCON.4, C/T0# = TMOD.2, Mode = TMOD.1:0)
+    if ((tcon & 0x10) != 0 && (tmod & 0x04) == 0) {
+      final mode = tmod & 0x03;
+      var tl = readSfr(Mcs51Sfr.tl0);
+      var th = readSfr(Mcs51Sfr.th0);
+      var overflowed = false;
+      for (var i = 0; i < cycles; i++) {
+        if (mode == 2) {
+          tl++;
+          if (tl >= 256) {
+            tl = th;
+            overflowed = true;
+          }
+        } else {
+          var v = (th << 8) | tl;
+          v++;
+          final max = mode == 0 ? 8192 : 65536;
+          if (v >= max) {
+            v = 0;
+            overflowed = true;
+          }
+          th = (v >> 8) & 0xFF;
+          tl = v & 0xFF;
+        }
+      }
+      sfr[Mcs51Sfr.th0 - 0x80] = th;
+      sfr[Mcs51Sfr.tl0 - 0x80] = tl;
+      if (overflowed) {
+        sfr[Mcs51Sfr.tcon - 0x80] |= 0x20; // Set TF0
+        if ((ie & 0x82) == 0x82 && _addrToInstr.containsKey(0x000B)) {
+          final sp1 = (sp + 1) & 0xFF;
+          iram[sp1] = pc & 0xFF;
+          final sp2 = (sp1 + 1) & 0xFF;
+          iram[sp2] = (pc >> 8) & 0xFF;
+          sp = sp2;
+          pc = 0x000B;
+        }
+      }
+    }
+  }
+
+  void _updateParity() {
+    var count = 0;
+    var v = readSfr(Mcs51Sfr.acc);
+    while (v != 0) {
+      count += v & 1;
+      v >>= 1;
+    }
+    const pswIdx = Mcs51Sfr.psw - 0x80;
+    if (count.isOdd) {
+      sfr[pswIdx] |= 0x01;
+    } else {
+      sfr[pswIdx] &= ~0x01;
+    }
+  }
+
+  void _setPswBit(int bit, bool on) {
+    const pswIdx = Mcs51Sfr.psw - 0x80;
+    if (on) {
+      sfr[pswIdx] |= (1 << bit);
+    } else {
+      sfr[pswIdx] &= ~(1 << bit);
+    }
   }
 
   void _execMov(String dst, String src) {
@@ -432,7 +662,6 @@ class Mcs51Vm {
     auxCarry = ((a & 0x0F) + (rhs & 0x0F) + cIn) > 0x0F;
     carry = sum > 0xFF;
     final res = sum & 0xFF;
-    // Signed overflow: same sign inputs yield opposite sign output
     overflow = (((a ^ res) & (rhs ^ res)) & 0x80) != 0;
     acc = res;
   }
@@ -522,6 +751,10 @@ class Mcs51Vm {
     if (addr == Mcs51Sfr.sbuf && serialRxQueue.isNotEmpty) {
       return serialRxQueue.removeAt(0) & 0xFF;
     }
+    if (addr == Mcs51Sfr.p0) return getPort(0);
+    if (addr == Mcs51Sfr.p1) return getPort(1);
+    if (addr == Mcs51Sfr.p2) return getPort(2);
+    if (addr == Mcs51Sfr.p3) return getPort(3);
     return _readDirect(addr);
   }
 
@@ -604,7 +837,8 @@ class Mcs51Vm {
         const HardwareWarning(
           code: 'P0_PULLUP',
           isFault: true,
-          message: 'Port 0 is open-drain! Without external 10 kΩ pull-ups, logic HIGH pins float (Hi-Z).',
+          message:
+              'Port 0 is open-drain! Without external 10 kΩ pull-ups, logic HIGH pins float (Hi-Z).',
         ),
       );
     }
@@ -612,7 +846,8 @@ class Mcs51Vm {
       warnings.add(
         const HardwareWarning(
           code: 'LED_SOURCE',
-          message: 'Active-HIGH LED sourcing: classic 8051 quasi-bidirectional ports source very weak current (~100–200 µA). Wire LEDs active-LOW (sinking) for full brightness.',
+          message:
+              'Active-HIGH LED sourcing: classic 8051 quasi-bidirectional ports source very weak current. Wire LEDs active-LOW for full brightness.',
         ),
       );
     }
@@ -621,7 +856,8 @@ class Mcs51Vm {
         HardwareWarning(
           code: 'STACK_BITRAM',
           isFault: true,
-          message: 'Stack pointer SP=0x${_hex2(sp)} is colliding with bit-addressable RAM (20H–2FH)!',
+          message:
+              'Stack pointer SP=0x${_hex2(sp)} is colliding with bit-addressable RAM (20H–2FH)!',
         ),
       );
     } else if (sp > 0x7F && variant != Mcs51Variant.ic8052) {
@@ -629,7 +865,8 @@ class Mcs51Vm {
         HardwareWarning(
           code: 'STACK_OVERFLOW',
           isFault: true,
-          message: 'Stack overflow: SP=0x${_hex2(sp)} exceeded 128-byte IRAM limit (7FH) on ${variant.label}.',
+          message:
+              'Stack overflow: SP=0x${_hex2(sp)} exceeded 128-byte IRAM limit (7FH) on ${variant.label}.',
         ),
       );
     }
@@ -637,7 +874,17 @@ class Mcs51Vm {
       warnings.add(
         const HardwareWarning(
           code: 'ROMLESS_EA',
-          message: '8031 has no internal ROM — tie EA# (Pin 31) LOW (GND) to boot from external EPROM via PSEN#.',
+          message:
+              '8031 has no internal ROM — tie EA# (Pin 31) LOW (GND) to boot from external EPROM via PSEN#.',
+        ),
+      );
+    }
+    if (stepper.faultMessage != null) {
+      warnings.add(
+        HardwareWarning(
+          code: 'STEPPER_FAULT',
+          isFault: true,
+          message: stepper.faultMessage!,
         ),
       );
     }

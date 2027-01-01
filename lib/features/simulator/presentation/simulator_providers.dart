@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/storage/app_settings_provider.dart';
 import '../domain/data/ic80xx_scenarios.dart';
+import '../domain/engine/mcs51_intel_hex.dart';
 import '../domain/engine/mcs51_vm.dart';
 import '../domain/models/ic80xx_models.dart';
 
@@ -16,7 +17,7 @@ class AsmLabState {
   });
 
   final String source;
-  final int revision; // incremented to trigger UI rebuilds after VM mutations
+  final int revision;
   final int selectedLedPort;
   final bool commonAnode7Seg;
   final String? activeScenarioTitle;
@@ -64,6 +65,12 @@ class AsmLabController extends StateNotifier<AsmLabState> {
     state = state.copyWith(source: source, revision: state.revision + 1);
   }
 
+  IntelHexParseResult loadIntelHex(String hex) {
+    final res = vm.loadIntelHex(hex);
+    _bump();
+    return res;
+  }
+
   void loadScenario(LabScenario s) {
     vm.variant = s.variant;
     vm.crystalHz = s.crystalHz;
@@ -83,6 +90,16 @@ class AsmLabController extends StateNotifier<AsmLabState> {
     _bump();
   }
 
+  void stepBack() {
+    vm.stepBack();
+    _bump();
+  }
+
+  void stepOver() {
+    vm.stepOver();
+    _bump();
+  }
+
   void run({int maxSteps = 2000}) {
     vm.run(maxSteps: maxSteps);
     _bump();
@@ -90,6 +107,46 @@ class AsmLabController extends StateNotifier<AsmLabState> {
 
   void reset() {
     vm.reset();
+    _bump();
+  }
+
+  void toggleBreakpoint(int lineNumber) {
+    if (!vm.breakpoints.remove(lineNumber)) {
+      vm.breakpoints.add(lineNumber);
+    }
+    _bump();
+  }
+
+  void toggleInputBit(int port, int bit) {
+    final p = port.clamp(0, 3);
+    vm.portInputMasks[p] ^= (1 << bit);
+    _bump();
+  }
+
+  void setKeypadKey((int row, int col)? key) {
+    vm.pressedKeypadKey = key;
+    _bump();
+  }
+
+  void sendUartRx(String ascii) {
+    for (final c in ascii.codeUnits) {
+      vm.serialRxQueue.add(c & 0xFF);
+    }
+    if (ascii.isNotEmpty) {
+      vm.sfr[Mcs51Sfr.scon - 0x80] |= 0x01; // Set RI flag
+    }
+    _bump();
+  }
+
+  void loadLcdDemoText() {
+    vm.lcd.reset();
+    vm.lcd.writeString('IC80XX Lab Ready', row: 0, col: 0);
+    vm.lcd.writeString('HD44780 8/4-bit', row: 1, col: 0);
+    _bump();
+  }
+
+  void clearLcd() {
+    vm.lcd.reset();
     _bump();
   }
 

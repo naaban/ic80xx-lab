@@ -24,7 +24,7 @@ class AboutScreen extends StatelessWidget {
                     style: AppTypography.mono),
                 SizedBox(height: 10),
                 Text(
-                  'Offline-first educational simulator for the MCS-51 (8051, 8052, AT89S51, 8031) microcontroller family with config-gated roadmap for 8085A, 8086, 8255A, and 8253 ICs.',
+                  'Offline-first 8051 / MCS-51 microcontroller studio and electronics lab supporting 8051, 8052, AT89S51, and 8031 — with assembly debugging, Intel HEX tools, timers, UART, interrupts, bus timing analysis, and interactive virtual peripherals.',
                   style: AppTypography.bodyMd,
                 ),
               ],
