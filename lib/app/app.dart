@@ -21,7 +21,7 @@ class _Ic80xxLabAppState extends ConsumerState<Ic80xxLabApp> {
   Widget build(BuildContext context) {
     final settings = ref.watch(appSettingsProvider);
     return MaterialApp.router(
-      title: 'IC80XX Lab',
+      title: '80xx IC Lab',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),

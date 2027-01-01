@@ -1,7 +1,7 @@
 # IC80XX-Lab - Task List
 
 ## Project Overview
-- **App Name:** IC80XX-Lab (8051 Microcontroller & 80XX Lab)
+- **App Name:** 80xx IC Lab (8051 Microcontroller & 80XX Lab)
 - **Package Name (`applicationId`):** `com.nortons.a8051microcontroller` (existing Play Store listing — do not change)
 - **Dart Package Name:** `ic80xx_lab`
 - **Repository:** `git@github.com:naaban/ic80xx-lab.git`

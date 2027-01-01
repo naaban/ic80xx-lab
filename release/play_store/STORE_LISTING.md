@@ -1,10 +1,10 @@
-# IC80XX Lab — Google Play Store Listing
+# 80xx IC Lab — Google Play Store Listing
 
 Package: `com.nortons.a8051microcontroller` (en-US)
 
 ## Title (max 30 chars)
 ```text
-IC80XX Lab
+80xx IC Lab
 ```
 
 ## Short Description (max 80 chars)
@@ -14,7 +14,7 @@ IC80XX Lab
 
 ## Full Description (max 4000 chars)
 ```text
-IC80XX Lab is an offline-first electronics workbench for learning, debugging, and simulating the Intel 8051 / MCS-51 microcontroller family (8051, 8052, AT89S51, and ROMless 8031) — designed for students, embedded engineers, and hardware hobbyists.
+80xx IC Lab is an offline-first electronics workbench for learning, debugging, and simulating the Intel 8051 / MCS-51 microcontroller family (8051, 8052, AT89S51, and ROMless 8031) — designed for students, embedded engineers, and hardware hobbyists.
 
 KEY SIMULATION MODES
 • ASM Step Debugger & Virtual Port Bench: Write or load 8051 assembly, step instruction-by-instruction, track PC/ACC/B/SP/DPTR and PSW flags (CY, AC, OV, P), inspect IRAM (highlighting bit-addressable 20H–2FH), and drive a live virtual 8-LED bar with active-LOW sink vs active-HIGH source and Port 0 open-drain pull-up warnings.

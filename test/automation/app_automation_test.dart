@@ -41,7 +41,7 @@ void main() {
       (tester) async {
     await pumpRoute(tester, '/');
     expect(tester.takeException(), isNull);
-    expect(find.text('IC80XX Lab'), findsOneWidget);
+    expect(find.text('80xx IC Lab'), findsOneWidget);
 
     await tester.tap(find.text('Learn'));
     await tester.pumpAndSettle();
