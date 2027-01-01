@@ -1,4 +1,4 @@
-# IC80XX-Lab — Test Automation
+# IC80XX Lab — Test Automation
 
 Modular on-device Android E2E automation using ADB + `uiautomator dump --compressed` (safe on Android 10 / ColorOS).
 

@@ -88,7 +88,7 @@ const driver = new Ic80xxAdbDriver({
 
 async function main() {
   console.log('========================================================================');
-  console.log('IC80XX-Lab — Route-Aware Modular Android E2E Suite');
+  console.log('IC80XX Lab — Route-Aware Modular Android E2E Suite');
   console.log(
     `Device: ${driver.device} (${driver.getDeviceModel()}) | Package: ${PACKAGE}`,
   );
