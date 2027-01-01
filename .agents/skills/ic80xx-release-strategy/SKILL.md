@@ -46,3 +46,12 @@ Baseline version line: **`2.0.0+10001`** on **`release/ic80xx_lab_2.0.0`**.
 ## 4. Play Console Deploy Freeze (Mandatory Safety Default)
 - Default `workflow_dispatch` uses `dry_run: true` and `play_status: draft`.
 - Play upload runs only when ALL hold: `dry_run != 'true'`, `vars.ENABLE_PLAY_UPLOAD == 'true'`, `vars.PRODUCTION_DEPLOY_FROZEN != 'true'`, and `secrets.GCP_SERVICE_ACCOUNT_JSON` is set.
+
+## 5. Step-by-Step Release Branch Checklist
+1. Open a release tracking issue using `.github/ISSUE_TEMPLATE/release.yml`.
+2. Keep an active release branch synced with `develop`: `git checkout -b release/ic80xx_lab_<version> develop` (current line: **`release/ic80xx_lab_2.0.0`**).
+3. Target feature/fix PRs for that version at `release/ic80xx_lab_<version>` and merge cleanly after the 4-angle review gate.
+4. Update `version:` in `pubspec.yaml` and release notes.
+5. Run CI / local dry-run release build & verify `8051.jks` signer SHA-256 fingerprint + 16 KB ELF alignment.
+6. Tag the verified commit (`a1` for internal, `b1` for closed testing, `r1` for production) and push the tag.
+7. After verification, merge `release/ic80xx_lab_<version>` back into `main` and `develop` before cutting the next release branch.

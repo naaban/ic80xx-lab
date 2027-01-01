@@ -30,7 +30,7 @@ body:
     id: target
     attributes:
       label: Target Branch
-      value: develop
+      value: release/ic80xx_lab_2.0.0
     validations:
       required: true
   - type: textarea

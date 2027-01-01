@@ -10,7 +10,7 @@ Every feature, bug fix, refactor, or release task follows an issue-linked lifecy
 ## 1. Issue Creation & Syncing
 - **Issue Templates** (`.github/ISSUE_TEMPLATE/`):
   - `bug.yml` (`[bug: ]`, label `type:bug`) — module, repro steps, expected vs actual, priority.
-  - `feature.yml` (`[feat: ]`, labels `type:feature`, `priority:P1`) — module, branch, target (`develop`), acceptance criteria, test requirements.
+  - `feature.yml` (`[feat: ]`, labels `type:feature`, `priority:P1`) — module, branch, target (active release branch `release/ic80xx_lab_<version>` or `develop`), acceptance criteria, test requirements.
   - `release.yml` (`[release: ]`, labels `type:release`, `priority:P0`) — release branch, tag (`aN`/`bN`/`rN`), Play track, `version_code`, release notes.
 - **Batch Sync from `projects/TASK_LIST.md`**:
   ```bash
@@ -26,11 +26,11 @@ Every feature, bug fix, refactor, or release task follows an issue-linked lifecy
 
 ## 3. Issue Fixer Loop
 1. Reproduce/clarify (failing unit/widget test first for bugs).
-2. Branch `<type>/<issue-id>-<slug>` from `develop` (or `release/*`).
+2. Branch `<type>/<issue-id>-<slug>` from the active release branch (`release/ic80xx_lab_<version>`) or `develop`.
 3. Implement minimal fix respecting `ic80xx-config-router`, `ic80xx-ui`, and `ic80xx-mobile`.
-4. Co-evolve tests and affected `.agents/skills/*/SKILL.md` in the same PR.
+4. Co-evolve tests (`test/automation/`, `automation/mobile/specs/*.mjs`) and affected `.agents/skills/*/SKILL.md` in the same PR.
 5. Verify with `flutter analyze` and `flutter test --reporter=compact`.
-6. Open PR referencing `(#<number>)` in title and `Closes #<number>` in body.
+6. Open PR targeting the active release branch (`release/ic80xx_lab_<version>`) or `develop`, referencing `(#<number>)` in title and `Closes #<number>` in body.
 
 ## 4. Mandatory 4-Angle PR Review Gate
 1. **Regression Review** — existing modes, saved snapshots, config/router compatibility, instruction/formula accuracy.

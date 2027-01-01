@@ -19,12 +19,12 @@
 
 4. **Three-Layer Testing & Quality Gate (`ic80xx-testing`)**:
    - Every architectural or feature change requires **Unit Tests (UT)** (`test/core/`, `test/features/**/domain/`), **Widget & UI Kit Tests** (`test/ui_kit/`), and **Widget E2E Automation** (`test/automation/`).
-   - **Co-evolving automation rule (mandatory)**: Whenever ANY feature, instruction semantics, formula, route, copy, layout, or UX behavior changes, update the matching unit/widget tests, `test/automation/`, and affected `.agents/skills/*/SKILL.md` files in the **same PR**.
+   - **Co-evolving automation rule (mandatory)**: Whenever ANY feature, instruction semantics, formula, route, copy, layout, or UX behavior changes, update the matching unit/widget tests, `test/automation/`, `automation/mobile/specs/*.mjs`, and affected `.agents/skills/*/SKILL.md` files in the **same PR**.
    - Never claim tests pass without re-running `flutter analyze` and `flutter test` after the final edit.
 
 5. **Git Issue, Branch, PR, Multi-Angle Review & Release Discipline (`ic80xx-issue-workflow`, `ic80xx-release-strategy`)**:
    - Use `.github/ISSUE_TEMPLATE/*.yml` and `scripts/sync_issues_from_task_list.sh` to create/track issues.
-   - Branch names must match `<type>/<issue-id>-<slug>` (exempt: `main`, `develop`, `release/*`); commit messages must reference `#<number>` (enforced via `.husky/`).
+   - Branch names must match `<type>/<issue-id>-<slug>` (exempt: `main`, `develop`, `release/*`); commit messages must reference `#<number>` (enforced via `.husky/`). Target PRs at the active release branch (`release/ic80xx_lab_<version>`, currently `release/ic80xx_lab_2.0.0`) or `develop`, and keep `release/ic80xx_lab_<version>` synced with `develop`.
    - Perform and document 4 explicit reviews on every PR before merging: **Regression Review**, **Testing Review**, **Coding & Design Review**, and **Breakage/Security Review**.
    - Use `aN`/`bN`/`rN` tags on `release/ic80xx_lab_<version>` for Play tracks (`internal`, `alpha`, `production`); always pass the 16 KB ELF alignment check (`scripts/verify_16kb_alignment.sh`) and verify the `8051.jks` signer SHA-256 fingerprint.
    - Keep Google Play deployment frozen (`dry_run: true`, `play_status: draft`, `PRODUCTION_DEPLOY_FROZEN=true`, `ENABLE_PLAY_UPLOAD=false`) unless explicitly authorized by the repository owner.
