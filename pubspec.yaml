@@ -1,7 +1,7 @@
 name: ic80xx_lab
 description: IC80XX-Lab — Interactive 8051 Microcontroller & 80XX family learning & simulation app (Android)
 publish_to: 'none'
-version: 2.0.0+10001
+version: 2.0.1+30002
 
 environment:
   sdk: '>=3.5.0 <4.0.0'

@@ -19,7 +19,7 @@ class AboutScreen extends StatelessWidget {
               children: [
                 Text('80xx IC Lab', style: AppTypography.titleLg),
                 SizedBox(height: 4),
-                Text('Version 2.0.0+10001', style: AppTypography.mono),
+                Text('Version 2.0.1+30002', style: AppTypography.mono),
                 Text('Package: com.nortons.a8051microcontroller',
                     style: AppTypography.mono),
                 SizedBox(height: 10),

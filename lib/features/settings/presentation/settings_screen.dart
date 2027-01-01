@@ -67,7 +67,7 @@ class SettingsScreen extends ConsumerWidget {
                   item: FeatureTileItem(
                     id: 'about',
                     title: 'About & Disclaimer',
-                    description: 'v2.0.0+10001 · com.nortons.a8051microcontroller',
+                    description: 'v2.0.1+30002 · com.nortons.a8051microcontroller',
                     icon: Icons.info_outline_rounded,
                     color: AppColors.primary,
                     onTap: () => context.push(flags.resolveRoute('about')),

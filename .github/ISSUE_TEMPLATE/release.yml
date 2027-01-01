@@ -7,7 +7,7 @@ body:
     id: release_branch
     attributes:
       label: Release Branch
-      value: release/ic80xx_lab_2.0.0
+      value: release/ic80xx_lab_2.0.1
     validations:
       required: true
   - type: input

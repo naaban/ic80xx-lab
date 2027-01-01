@@ -49,7 +49,7 @@ Baseline version line: **`2.0.0+10001`** on **`release/ic80xx_lab_2.0.0`**.
 
 ## 5. Step-by-Step Release Branch Checklist
 1. Open a release tracking issue using `.github/ISSUE_TEMPLATE/release.yml`.
-2. Keep an active release branch synced with `develop`: `git checkout -b release/ic80xx_lab_<version> develop` (current line: **`release/ic80xx_lab_2.0.0`**).
+2. Keep an active release branch synced with `develop`: `git checkout -b release/ic80xx_lab_<version> develop` (current line: **`release/ic80xx_lab_2.0.1`**).
 3. Target feature/fix PRs for that version at `release/ic80xx_lab_<version>` and merge cleanly after the 4-angle review gate.
 4. Update `version:` in `pubspec.yaml` and release notes.
 5. Run CI / local dry-run release build & verify `8051.jks` signer SHA-256 fingerprint + 16 KB ELF alignment.
