@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/feature_flags/feature_flag_service.dart';
 import '../../../ui_kit/theme/brand_theme_extension.dart';
@@ -7,8 +8,11 @@ import '../../../ui_kit/tokens/app_tokens.dart';
 import '../../../ui_kit/tokens/app_typography.dart';
 import '../../../ui_kit/widgets/lab_components.dart';
 import '../../../ui_kit/widgets/primitives.dart';
+import '../domain/engine/mcs51_disassembler.dart';
 import '../domain/models/ic80xx_models.dart';
 import 'simulator_providers.dart';
+import 'widgets/asm_code_editor.dart';
+import 'widgets/virtual_bench_panel.dart';
 
 class AsmDebuggerScreen extends ConsumerStatefulWidget {
   const AsmDebuggerScreen({super.key});
@@ -18,20 +22,23 @@ class AsmDebuggerScreen extends ConsumerStatefulWidget {
 }
 
 class _AsmDebuggerScreenState extends ConsumerState<AsmDebuggerScreen> {
-  late final TextEditingController _editor;
+  late final Mcs51SyntaxController _editor;
+  final TextEditingController _hexImportCtrl = TextEditingController();
   String _lastSyncedSource = '';
+  int _activeTab = 0;
 
   @override
   void initState() {
     super.initState();
     final initial = ref.read(asmLabProvider).source;
     _lastSyncedSource = initial;
-    _editor = TextEditingController(text: initial);
+    _editor = Mcs51SyntaxController(text: initial);
   }
 
   @override
   void dispose() {
     _editor.dispose();
+    _hexImportCtrl.dispose();
     super.dispose();
   }
 
@@ -91,7 +98,18 @@ class _AsmDebuggerScreenState extends ConsumerState<AsmDebuggerScreen> {
 
     final showBench = flags.isEnabled('asm_debugger:virtualBench');
     final showWarnings = flags.isEnabled('asm_debugger:faultWarnings');
-    final portByte = vm.getPort(state.selectedLedPort);
+    final showStepBack = flags.isEnabled('asm_debugger:stepBack');
+    final showHex = flags.isEnabled('asm_debugger:intelHex');
+    final showDisasm = flags.isEnabled('asm_debugger:disassembler');
+
+    final tabs = <(int, String)>[
+      (0, 'Source'),
+      if (showBench) (1, 'Bench'),
+      (2, 'Memory'),
+      if (showHex) (3, 'HEX'),
+      if (showDisasm) (4, 'Disasm'),
+    ];
+    final currentTab = tabs.any((t) => t.$1 == _activeTab) ? _activeTab : 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -104,90 +122,77 @@ class _AsmDebuggerScreenState extends ConsumerState<AsmDebuggerScreen> {
           ),
         ],
       ),
-      body: ListView(
+      body: Column(
         children: [
-          // Single-row compact IDE debug toolbar (never wraps into 3+1)
+          // Single-row compact IDE debug toolbar
           InstrumentSection(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
             child: Row(
               children: [
-                Expanded(
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(56, 38),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    shape: const RoundedRectangleBorder(borderRadius: AppRadius.brSm),
+                  ),
+                  onPressed: () {
+                    ctrl.assembleAndLoad(_editor.text);
+                    _lastSyncedSource = _editor.text;
+                  },
+                  child: const Text('Asm', style: TextStyle(fontSize: 12.5)),
+                ),
+                const SizedBox(width: 5),
+                if (showStepBack) ...[
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(40, 38),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
                       shape: const RoundedRectangleBorder(borderRadius: AppRadius.brSm),
                     ),
-                    onPressed: () {
-                      ctrl.assembleAndLoad(_editor.text);
-                      _lastSyncedSource = _editor.text;
-                    },
-                    child: const Text('Asm', style: TextStyle(fontSize: 12.5)),
+                    onPressed: vm.canStepBack ? ctrl.stepBack : null,
+                    child: const Icon(Icons.undo_rounded, size: 17),
                   ),
-                ),
-                const SizedBox(width: 6),
+                  const SizedBox(width: 5),
+                ],
                 Expanded(
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                      minimumSize: const Size(0, 38),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
                       shape: const RoundedRectangleBorder(borderRadius: AppRadius.brSm),
                     ),
                     onPressed: vm.program.isValid ? ctrl.step : null,
                     child: const Text('Step', style: TextStyle(fontSize: 12.5)),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 5),
                 Expanded(
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                      minimumSize: const Size(0, 38),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
                       shape: const RoundedRectangleBorder(borderRadius: AppRadius.brSm),
                     ),
                     onPressed: vm.program.isValid ? () => ctrl.run() : null,
                     child: const Text('Run', style: TextStyle(fontSize: 12.5)),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 5),
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(44, 40),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                    minimumSize: const Size(40, 38),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
                     shape: const RoundedRectangleBorder(borderRadius: AppRadius.brSm),
                   ),
                   onPressed: ctrl.reset,
-                  child: const Icon(Icons.restart_alt_rounded, size: 18),
+                  child: const Icon(Icons.restart_alt_rounded, size: 17),
                 ),
               ],
             ),
           ),
-          // Status / warnings
-          if (vm.program.errors.isNotEmpty || vm.lastError != null || (showWarnings && vm.warnings.isNotEmpty))
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-              child: Column(
-                children: [
-                  if (vm.program.errors.isNotEmpty)
-                    AccentCallout(
-                      color: AppColors.danger,
-                      message: vm.program.errors.map((e) => 'L${e.lineNumber}: ${e.message}').join('\n'),
-                    ),
-                  if (vm.lastError != null)
-                    AccentCallout(color: AppColors.danger, message: vm.lastError!),
-                  if (showWarnings)
-                    ...vm.warnings.map(
-                      (w) => Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: AccentCallout(
-                          color: w.isFault ? AppColors.danger : AppColors.warning,
-                          message: w.message,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          // Inline register tape + PSW strip
+          // Inline register tape + delta explanation
           InstrumentSection(
-            title: vm.lastTrace ?? 'CPU State',
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -200,199 +205,229 @@ class _AsmDebuggerScreenState extends ConsumerState<AsmDebuggerScreen> {
                     (label: 'MC', value: '${vm.totalCycles}', accent: null),
                   ],
                 ),
-                const SizedBox(height: 12),
-                RegisterBitStrip(
-                  title: 'PSW (0xD0) · Bank ${vm.registerBank}',
-                  value: vm.psw,
-                  changedMask: vm.lastPswChangedMask,
-                  bitLabels: const ['CY', 'AC', 'F0', 'RS1', 'RS0', 'OV', '—', 'P'],
+                const SizedBox(height: 6),
+                Text(
+                  vm.lastTrace ?? 'Ready',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.mono.copyWith(fontSize: 11, color: brand.primary),
                 ),
+                if (vm.lastDelta != null)
+                  Text(
+                    vm.lastDelta!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.mono.copyWith(fontSize: 10.5, color: brand.textMuted),
+                  ),
               ],
             ),
           ),
-          // Recessed code editor well
-          InstrumentSection(
-            title: 'Assembly Source',
-            trailing: Text(
-              '${vm.elapsedUs.toStringAsFixed(2)} µs',
-              style: AppTypography.mono.copyWith(fontSize: 11, color: brand.textMuted),
-            ),
-            child: Container(
-              decoration: BoxDecoration(
-                color: AppColors.scopeBg,
-                borderRadius: AppRadius.brSm,
-                border: Border.all(color: brand.border),
-              ),
-              child: TextField(
-                controller: _editor,
-                maxLines: 9,
-                style: AppTypography.mono.copyWith(
-                  fontSize: 12.5,
-                  color: const Color(0xFFE2E8F0),
-                ),
-                decoration: const InputDecoration(
-                  filled: false,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  contentPadding: EdgeInsets.all(12),
-                  hintText: 'ORG 0000H\nMOV A, #55H\nMOV P1, A\nSJMP \$',
-                ),
-              ),
-            ),
+          UnderlineTabStrip<int>(
+            options: tabs.map((t) => t.$1).toList(),
+            selected: currentTab,
+            labelBuilder: (id) => tabs.firstWhere((t) => t.$1 == id).$2,
+            onSelected: (id) => setState(() => _activeTab = id),
           ),
-          // PCB-silkscreen LED bar
-          if (showBench)
-            InstrumentSection(
-              title: 'Virtual Port Bench (P${state.selectedLedPort})',
-              trailing: DropdownButtonHideUnderline(
-                child: DropdownButton<int>(
-                  value: state.selectedLedPort,
-                  isDense: true,
-                  style: AppTypography.mono.copyWith(
-                    fontSize: 12,
-                    color: brand.primary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  items: List.generate(
-                    4,
-                    (p) => DropdownMenuItem(value: p, child: Text('PORT P$p')),
-                  ),
-                  onChanged: (p) {
-                    if (p != null) ctrl.setLedPort(p);
-                  },
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-                    decoration: BoxDecoration(
-                      color: AppColors.scopeBg,
-                      borderRadius: AppRadius.brSm,
-                      border: Border.all(color: brand.border),
-                    ),
-                    child: Row(
-                      children: List.generate(8, (i) {
-                        final bit = 7 - i;
-                        final pinLevel = (portByte >> bit) & 1;
-                        final floating = state.selectedLedPort == 0 &&
-                            !vm.port0HasPullUp &&
-                            pinLevel == 1;
-                        final lit = floating
-                            ? false
-                            : (vm.ledActiveLow ? pinLevel == 0 : pinLevel == 1);
-                        final baseColor = floating
-                            ? const Color(0xFFF59E0B)
-                            : (vm.ledActiveLow
-                                ? const Color(0xFF22C55E)
-                                : const Color(0xFFFBBF24));
-                        return Expanded(
-                          child: Column(
-                            children: [
-                              Container(
-                                width: 22,
-                                height: 22,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: lit
-                                      ? RadialGradient(
-                                          colors: [Colors.white, baseColor, baseColor.withValues(alpha: 0.7)],
-                                          stops: const [0.0, 0.45, 1.0],
-                                        )
-                                      : null,
-                                  color: lit ? null : const Color(0xFF1E293B),
-                                  border: Border.all(
-                                    color: lit ? baseColor : const Color(0xFF334155),
-                                    width: 1.3,
-                                  ),
-                                  boxShadow: lit
-                                      ? [BoxShadow(color: baseColor.withValues(alpha: 0.55), blurRadius: 8)]
-                                      : null,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                'P${state.selectedLedPort}.$bit',
-                                style: AppTypography.mono.copyWith(
-                                  fontSize: 9.5,
-                                  color: const Color(0xFF94A3B8),
-                                ),
-                              ),
-                              Text(
-                                floating ? 'Z' : '$pinLevel',
-                                style: AppTypography.mono.copyWith(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: floating ? const Color(0xFFF59E0B) : (lit ? baseColor : const Color(0xFF64748B)),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      }),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(14),
+              children: [
+                if (vm.program.errors.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: AccentCallout(
+                      color: AppColors.danger,
+                      message: vm.program.errors.map((e) => 'L${e.lineNumber}: ${e.message}').join('\n'),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: SwitchListTile.adaptive(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Active-LOW Sink', style: TextStyle(fontSize: 12.5)),
-                          value: vm.ledActiveLow,
-                          onChanged: ctrl.setLedActiveLow,
-                        ),
+                if (showWarnings)
+                  ...vm.warnings.map(
+                    (w) => Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: AccentCallout(
+                        color: w.isFault ? AppColors.danger : AppColors.warning,
+                        message: w.message,
                       ),
-                      Expanded(
-                        child: SwitchListTile.adaptive(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('P0 Pull-Up', style: TextStyle(fontSize: 12.5)),
-                          value: vm.port0HasPullUp,
-                          onChanged: ctrl.setPort0PullUp,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (vm.serialTxLog.isNotEmpty) ...[
-                    const Divider(),
-                    const SizedBox(height: 6),
-                    Text(
-                      'UART TX: "${String.fromCharCodes(vm.serialTxLog.map((b) => (b >= 32 && b < 127) ? b : 46))}"  (${vm.serialTxLog.map(_h2).join(' ')})',
-                      style: AppTypography.mono.copyWith(fontSize: 12, color: brand.signalInfo),
                     ),
-                  ],
+                  ),
+                if (currentTab == 0) ...[
+                  RegisterBitStrip(
+                    title: 'PSW (0xD0) · Bank ${vm.registerBank}',
+                    value: vm.psw,
+                    changedMask: vm.lastPswChangedMask,
+                    bitLabels: const ['CY', 'AC', 'F0', 'RS1', 'RS0', 'OV', '—', 'P'],
+                  ),
+                  const SizedBox(height: 12),
+                  AsmCodeEditor(
+                    controller: _editor,
+                    breakpoints: vm.breakpoints,
+                    activeLine: vm.currentInstruction?.lineNumber,
+                    onToggleBreakpoint: ctrl.toggleBreakpoint,
+                  ),
                 ],
-              ),
-            ),
-          // Hex dump
-          InstrumentSection(
-            title: 'Internal RAM (00H–2FH)',
-            showBottomDivider: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: List.generate(6, (row) {
-                final base = row * 8;
-                final isBitArea = base >= 0x20 && base <= 0x2F;
-                final bytes = List.generate(8, (c) => _h2(vm.iram[base + c])).join(' ');
-                return Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                  color: isBitArea ? brand.primary.withValues(alpha: 0.08) : Colors.transparent,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text('${_h2(base)}H   $bytes', style: AppTypography.mono),
-                  ),
-                );
-              }),
+                if (currentTab == 1) VirtualBenchPanel(state: state, ctrl: ctrl),
+                if (currentTab == 2) _buildMemoryView(brand, vm),
+                if (currentTab == 3) _buildHexView(brand, vm, ctrl),
+                if (currentTab == 4) _buildDisasmView(brand, vm),
+              ],
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildMemoryView(BrandThemeExtension brand, dynamic vm) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('INTERNAL RAM (00H–3FH · Bit Area 20H–2FH Shaded)',
+            style: AppTypography.label.copyWith(color: brand.textMuted)),
+        const SizedBox(height: 8),
+        ...List.generate(8, (row) {
+          final base = row * 8;
+          final isBitArea = base >= 0x20 && base <= 0x2F;
+          final bytes = List.generate(8, (c) => _h2(vm.iram[base + c] as int)).join(' ');
+          return Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            color: isBitArea ? brand.primary.withValues(alpha: 0.09) : Colors.transparent,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text('${_h2(base)}H   $bytes', style: AppTypography.mono),
+            ),
+          );
+        }),
+        if ((vm.xram as Map).isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Text('EXTERNAL RAM (MOVX)',
+              style: AppTypography.label.copyWith(color: brand.textMuted)),
+          const SizedBox(height: 6),
+          ...(vm.xram as Map<int, int>).entries.map(
+                (e) => Text('${_h4(e.key)}H : ${_h2(e.value)}H', style: AppTypography.mono),
+              ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildHexView(BrandThemeExtension brand, dynamic vm, AsmLabController ctrl) {
+    final hexStr = vm.exportIntelHex() as String;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('GENERATED INTEL HEX (I8HEX)',
+            style: AppTypography.label.copyWith(color: brand.textMuted)),
+        const SizedBox(height: 6),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppColors.scopeBg,
+            borderRadius: AppRadius.brSm,
+            border: Border.all(color: brand.border),
+          ),
+          child: SelectableText(
+            hexStr,
+            style: AppTypography.mono.copyWith(fontSize: 11.5, color: const Color(0xFF4ADE80)),
+          ),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () {
+            Clipboard.setData(ClipboardData(text: hexStr));
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Copied Intel HEX')),
+            );
+          },
+          icon: const Icon(Icons.copy, size: 16),
+          label: const Text('Copy HEX'),
+        ),
+        const SizedBox(height: 16),
+        Text('IMPORT & DISASSEMBLE INTEL HEX',
+            style: AppTypography.label.copyWith(color: brand.textMuted)),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _hexImportCtrl,
+          maxLines: 4,
+          style: AppTypography.mono.copyWith(fontSize: 11.5),
+          decoration: const InputDecoration(hintText: ':02000000745535\n:00000001FF'),
+        ),
+        const SizedBox(height: 8),
+        FilledButton.tonal(
+          onPressed: () {
+            final res = ctrl.loadIntelHex(_hexImportCtrl.text);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  res.isValid
+                      ? 'Loaded ${res.memory.length} bytes (${res.recordCount} records)'
+                      : 'HEX error: ${res.errors.first}',
+                ),
+              ),
+            );
+          },
+          child: const Text('Load HEX into ROM'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDisasmView(BrandThemeExtension brand, dynamic vm) {
+    final lines = Mcs51Disassembler.disassemble(vm.program.dataTable as Map<int, int>);
+    if (lines.isEmpty) {
+      return const AppEmptyState(
+        icon: Icons.memory_outlined,
+        title: 'No ROM Bytes',
+        message: 'Assemble a program or import Intel HEX to view disassembly.',
+      );
+    }
+    return Column(
+      children: lines.map((line) {
+        final isPc = line.address == (vm.pc as int);
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          decoration: BoxDecoration(
+            color: isPc ? brand.primary.withValues(alpha: 0.14) : Colors.transparent,
+            border: Border(bottom: BorderSide(color: brand.border.withValues(alpha: 0.45))),
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 48,
+                child: Text(
+                  line.addressHex,
+                  style: AppTypography.mono.copyWith(
+                    fontSize: 11.5,
+                    color: isPc ? brand.primary : brand.textMuted,
+                    fontWeight: isPc ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 78,
+                child: Text(
+                  line.bytesHex,
+                  style: AppTypography.mono.copyWith(
+                    fontSize: 11,
+                    color: const Color(0xFFF59E0B),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  line.mnemonic,
+                  style: AppTypography.mono.copyWith(
+                    fontSize: 12,
+                    fontWeight: isPc ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      }).toList(),
     );
   }
 }

@@ -3,11 +3,14 @@ import 'package:ic80xx_lab/features/simulator/domain/data/ic80xx_scenarios.dart'
 import 'package:ic80xx_lab/features/simulator/domain/engine/ic80xx_calculators.dart';
 import 'package:ic80xx_lab/features/simulator/domain/engine/mcs51_assembler.dart';
 import 'package:ic80xx_lab/features/simulator/domain/engine/mcs51_bus_timing_engine.dart';
+import 'package:ic80xx_lab/features/simulator/domain/engine/mcs51_disassembler.dart';
+import 'package:ic80xx_lab/features/simulator/domain/engine/mcs51_intel_hex.dart';
 import 'package:ic80xx_lab/features/simulator/domain/engine/mcs51_interrupt_engine.dart';
 import 'package:ic80xx_lab/features/simulator/domain/engine/mcs51_timer_engine.dart';
 import 'package:ic80xx_lab/features/simulator/domain/engine/mcs51_uart_engine.dart';
 import 'package:ic80xx_lab/features/simulator/domain/engine/mcs51_vm.dart';
 import 'package:ic80xx_lab/features/simulator/domain/models/ic80xx_models.dart';
+import 'package:ic80xx_lab/features/simulator/domain/models/virtual_bench_models.dart';
 
 void main() {
   group('Mcs51Assembler & Mcs51Vm', () {
@@ -200,6 +203,87 @@ void main() {
       expect(Ic80xxCalculators.inspectBitAddress(0x30).isBitAddressableByte, isFalse);
       expect(Ic80xxCalculators.inspectBitAddress(0x88).isBitAddressableByte, isTrue); // TCON
       expect(Ic80xxCalculators.inspectBitAddress(0x89).isBitAddressableByte, isFalse); // TMOD
+    });
+  });
+
+  group('Intel HEX, Disassembler, Step Back & Virtual Bench v2', () {
+    test('ASM -> Intel HEX -> decode -> disassemble round-trips cleanly', () {
+      final vm = Mcs51Vm();
+      final prog = vm.loadSource('ORG 0000H\nMOV A, #055H\nMOV P1, A\nCPL A\nSJMP \$');
+      expect(prog.isValid, isTrue);
+      final hex = vm.exportIntelHex();
+      final parsed = Mcs51IntelHex.decode(hex);
+      expect(parsed.isValid, isTrue);
+      expect(parsed.memory[0], 0x74);
+      expect(parsed.memory[1], 0x55);
+      final dis = Mcs51Disassembler.disassemble(parsed.memory);
+      expect(dis.first.mnemonic, 'MOV A, #55H');
+      expect(dis[1].mnemonic, 'MOV P1, A');
+      expect(dis[2].mnemonic, 'CPL A');
+    });
+
+    test('Intel HEX rejects corrupted checksum', () {
+      final bad = Mcs51IntelHex.decode(':020000007455FF\n:00000001FF');
+      expect(bad.isValid, isFalse);
+      expect(bad.errors.first, contains('Checksum'));
+    });
+
+    test('Step Back restores registers and cycle count bit-for-bit', () {
+      final vm = Mcs51Vm();
+      vm.loadSource('MOV A, #012H\nADD A, #034H\nMOV P1, A');
+      vm.step();
+      expect(vm.acc, 0x12);
+      final pc1 = vm.pc;
+      final cyc1 = vm.totalCycles;
+      vm.step();
+      expect(vm.acc, 0x46);
+      expect(vm.stepBack(), isTrue);
+      expect(vm.acc, 0x12);
+      expect(vm.pc, pc1);
+      expect(vm.totalCycles, cyc1);
+    });
+
+    test('HD44780 8-bit & 4-bit write/clear and 7-seg/keypad/stepper models', () {
+      final lcd = Hd44780Lcd(fourBitMode: false);
+      void pulse(int rs, int data) {
+        lcd.updatePins(rs: rs, rw: 0, en: 1, data: data);
+        lcd.updatePins(rs: rs, rw: 0, en: 0, data: data);
+      }
+      pulse(0, 0x38); // 8-bit init
+      pulse(1, 0x48); // 'H'
+      pulse(1, 0x49); // 'I'
+      expect(lcd.row1.startsWith('HI'), isTrue);
+      pulse(0, 0x01); // Clear
+      expect(lcd.row1.trim(), isEmpty);
+
+      expect(SevenSegDecoder.decodeGlyph(0x3F, commonAnode: false), '0');
+      expect(SevenSegDecoder.decodeGlyph(~0x3F & 0xFF, commonAnode: true), '0');
+
+      final p2 = Keypad4x4.applyKeyToPort(portLatch: 0xFE, pressedKey: (0, 2));
+      expect((p2 >> 6) & 1, 0);
+
+      const m0 = StepperMotorState(angleDeg: 0, activeCoils: 0x01, stepCount: 0, faultMessage: null);
+      final m1 = StepperMotorState.update(m0, 0x02);
+      expect(m1.stepCount, 1);
+      expect(m1.angleDeg, greaterThan(0));
+      final fault = StepperMotorState.update(m1, 0x05);
+      expect(fault.faultMessage, isNotNull);
+    });
+
+    test('Assembler supports SET, BIT, DW, and DS directives', () {
+      final prog = Mcs51Assembler.assemble('''
+        FLAG BIT P1.0
+        LIMIT SET 10H
+        ORG 0000H
+        SETB FLAG
+        MOV A, #LIMIT
+        DW 1234H
+        DS 2
+        END
+      ''');
+      expect(prog.isValid, isTrue);
+      expect(prog.equates['FLAG'], Mcs51Sfr.bitByName['P1.0']);
+      expect(prog.equates['LIMIT'], 0x10);
     });
   });
 }

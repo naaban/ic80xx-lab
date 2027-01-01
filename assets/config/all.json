@@ -74,8 +74,17 @@
       "id": "asm_debugger", "name": "ASM Step Debugger", "description": "Assemble, step cycle/instr, inspect SFR/IRAM & bench I/O",
       "category": "simulator", "icon": "terminal", "colorHex": "#D97706", "order": 1, "enabled": true,
       "features": {
-        "virtualBench": { "id": "asm_debugger:virtualBench", "name": "Virtual LEDs/Switches/7-Seg", "enabled": true },
-        "faultWarnings": { "id": "asm_debugger:faultWarnings", "name": "Hardware Fault Warnings", "enabled": true }
+        "virtualBench": { "id": "asm_debugger:virtualBench", "name": "Virtual Hardware Bench", "enabled": true },
+        "faultWarnings": { "id": "asm_debugger:faultWarnings", "name": "Hardware Fault Warnings", "enabled": true },
+        "intelHex": { "id": "asm_debugger:intelHex", "name": "Intel HEX Import/Export", "enabled": true },
+        "disassembler": { "id": "asm_debugger:disassembler", "name": "ROM Disassembler", "enabled": true },
+        "stepBack": { "id": "asm_debugger:stepBack", "name": "Step Back (Undo)", "enabled": true },
+        "syntaxEditor": { "id": "asm_debugger:syntaxEditor", "name": "Syntax Highlighted Editor", "enabled": true },
+        "lcd16x2": { "id": "asm_debugger:lcd16x2", "name": "16×2 HD44780 LCD", "enabled": true },
+        "sevenSegMux": { "id": "asm_debugger:sevenSegMux", "name": "7-Segment Display (CA/CC)", "enabled": true },
+        "keypad4x4": { "id": "asm_debugger:keypad4x4", "name": "4×4 Matrix Keypad", "enabled": true },
+        "motorBuzzer": { "id": "asm_debugger:motorBuzzer", "name": "Stepper Motor & Buzzer", "enabled": true },
+        "uartTerminal": { "id": "asm_debugger:uartTerminal", "name": "UART TX/RX Terminal", "enabled": true }
       }
     },
     {
