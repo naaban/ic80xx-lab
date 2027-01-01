@@ -7,6 +7,7 @@ Follow all project rules in `.agents/rules/ic80xx-engineering-workflow.md` and l
 - `ic80xx-testing`: `.agents/skills/ic80xx-testing/SKILL.md` (unit, UI Kit, `360px` overflow, widget E2E, and optional ADB/UIAutomator testing)
 - `ic80xx-issue-workflow`: `.agents/skills/ic80xx-issue-workflow/SKILL.md` (issue creator templates, task-list sync, branch/commit hooks, issue-fixer loop, 4-angle PR review gate, auto-close automation)
 - `ic80xx-release-strategy`: `.agents/skills/ic80xx-release-strategy/SKILL.md` (`aN`/`bN`/`rN` tag-to-track release strategy, `8051.jks` signing secrets, 16 KB ELF alignment gate, Play Console deploy freeze)
+- `ic80xx-play-store`: `.agents/skills/ic80xx-play-store/SKILL.md` (Play Store listing text, `icon_512.png`, `feature_graphic_1024x500.png`, screenshot export/validation, and auto-sync workflow)
 - `ui-ux-pro-max-skill`: `.agents/skills/ui-ux-pro-max-skill/README.md` (local Flutter UI/UX search via `python3 .agents/skills/ui-ux-pro-max-skill/src/ui-ux-pro-max/scripts/search.py --stack flutter`)
 
 ## Repository Context
