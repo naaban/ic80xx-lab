@@ -22,7 +22,7 @@
    - **Co-evolving automation rule (mandatory)**: Whenever ANY feature, instruction semantics, formula, route, copy, layout, or UX behavior changes, update the matching unit/widget tests, `test/automation/`, `automation/mobile/specs/*.mjs`, and affected `.agents/skills/*/SKILL.md` files in the **same PR**.
    - Never claim tests pass without re-running `flutter analyze` and `flutter test` after the final edit.
 
-5. **Git Issue, Branch, PR, Multi-Angle Review & Release Discipline (`ic80xx-issue-workflow`, `ic80xx-release-strategy`)**:
+5. **Git Issue, Branch, PR, Multi-Angle Review & Release Discipline (`ic80xx-issue-workflow`, `ic80xx-release-strategy`, `ic80xx-play-store`)**:
    - Use `.github/ISSUE_TEMPLATE/*.yml` and `scripts/sync_issues_from_task_list.sh` to create/track issues.
    - Branch names must match `<type>/<issue-id>-<slug>` (exempt: `main`, `develop`, `release/*`); commit messages must reference `#<number>` (enforced via `.husky/`). Target PRs at the active release branch (`release/ic80xx_lab_<version>`, currently `release/ic80xx_lab_2.0.0`) or `develop`, and keep `release/ic80xx_lab_<version>` synced with `develop`.
    - Perform and document 4 explicit reviews on every PR before merging: **Regression Review**, **Testing Review**, **Coding & Design Review**, and **Breakage/Security Review**.
