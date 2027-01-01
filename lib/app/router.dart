@@ -22,6 +22,7 @@ import '../features/simulator/presentation/timer_lab_screen.dart';
 import '../features/simulator/presentation/uart_lab_screen.dart';
 import '../features/simulator_8085/presentation/i8085_lab_screen.dart';
 import '../features/simulator_8255/presentation/i8255_lab_screen.dart';
+import '../features/simulator_8253/presentation/i8253_lab_screen.dart';
 import '../ui_kit/shell/ic80xx_shell.dart';
 import '../ui_kit/widgets/primitives.dart';
 
@@ -177,6 +178,10 @@ class AppRouter {
         GoRoute(
           path: _r('i8255_lab'),
           builder: (_, __) => _guard('i8255_lab', const I8255LabScreen()),
+        ),
+        GoRoute(
+          path: _r('i8253_lab'),
+          builder: (_, __) => _guard('i8253_lab', const I8253LabScreen()),
         ),
         GoRoute(
           path: _r('scenarios'),

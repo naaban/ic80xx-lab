@@ -99,6 +99,16 @@ export async function run(driver, context) {
     driver.goBack();
   }, context);
 
+  await runRoutedCase(driver, moduleName, 'i8253_lab', async () => {
+    driver.tap(/8253 \/ 8254 PIT Lab/i, { scroll: true });
+    driver.assertVisible(/Control Word Builder/i);
+    driver.tap(/Waveforms/i);
+    driver.assertVisible(/Modes 0–5 Output Waveforms/i);
+    driver.tap(/DIP-24 Pins/i);
+    driver.assertVisible(/CLK 0/i);
+    driver.goBack();
+  }, context);
+
   await runRoutedCase(driver, moduleName, 'scenarios', async () => {
     driver.tap(/Scenarios & Faults/i, { scroll: true });
     driver.assertVisible(/Scenarios & Fault Demos/i);
