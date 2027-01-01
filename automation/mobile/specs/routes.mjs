@@ -20,6 +20,7 @@ export const IC80XX_ROUTES = {
   uart_lab: { module: 'lab', path: '/lab/uart' },
   interrupt_lab: { module: 'lab', path: '/lab/interrupts' },
   bus_timing: { module: 'lab', path: '/lab/bus-timing' },
+  i8085_lab: { module: 'lab', path: '/lab/8085' },
   scenarios: { module: 'lab', path: '/lab/scenarios' },
   saved_experiments: { module: 'lab', path: '/lab/saved' },
   calculators: { module: 'lab', path: '/calculators' },

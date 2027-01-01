@@ -42,13 +42,13 @@ void main() {
     expect(cfg.admob.enabled, isFalse);
   });
 
-  test('Phase 1 chips are enabled while Phase 2/3 chips are gated off', () {
+  test('MCS-51 and 8085A chips are enabled while 8086/8255A/8253 remain gated off', () {
     final flags = FeatureFlagService.instance;
     expect(flags.isChipEnabled('8051'), isTrue);
     expect(flags.isChipEnabled('8052'), isTrue);
     expect(flags.isChipEnabled('at89s51'), isTrue);
     expect(flags.isChipEnabled('8031'), isTrue);
-    expect(flags.isChipEnabled('8085a'), isFalse);
+    expect(flags.isChipEnabled('8085a'), isTrue);
     expect(flags.isChipEnabled('8086'), isFalse);
     expect(flags.isChipEnabled('8255a'), isFalse);
     expect(flags.isChipEnabled('8253'), isFalse);
@@ -72,5 +72,7 @@ void main() {
     expect(flags.resolveRoute('asm_debugger:virtualBench'), '/lab/asm');
     expect(flags.resolveRoute('uart_lab'), '/lab/uart');
     expect(flags.resolveRoute('bus_timing'), '/lab/bus-timing');
+    expect(flags.resolveRoute('i8085_lab'), '/lab/8085');
+    expect(flags.resolveRoute('i8085_lab:interrupts'), '/lab/8085');
   });
 }

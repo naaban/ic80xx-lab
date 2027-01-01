@@ -25,6 +25,7 @@ class RouterConfigRegistry extends Equatable {
     'uart_lab': '/lab/uart',
     'interrupt_lab': '/lab/interrupts',
     'bus_timing': '/lab/bus-timing',
+    'i8085_lab': '/lab/8085',
     'scenarios': '/lab/scenarios',
     'saved_experiments': '/lab/saved',
     'calculators': '/calculators',
