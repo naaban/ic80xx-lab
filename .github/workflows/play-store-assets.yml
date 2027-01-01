@@ -1,0 +1,100 @@
+name: Upload Play Store Assets
+
+on:
+  push:
+    branches:
+      - main
+      - 'release/**'
+    paths:
+      - 'release/play_store/icon_512.png'
+      - 'release/play_store/feature_graphic_1024x500.png'
+      - 'release/play_store/screenshots/*.png'
+      - '.github/workflows/play-store-assets.yml'
+      - 'scripts/upload_play_store_assets.py'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Which Play Store image assets to upload'
+        type: choice
+        required: true
+        default: 'screenshots'
+        options:
+          - screenshots
+          - icon
+          - feature-graphic
+          - all
+      locale:
+        description: 'Play Store listing locale'
+        type: string
+        required: true
+        default: 'en-US'
+      dry_run:
+        description: 'Validate dimensions & ratios only (skip Play upload)'
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-store-assets-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  upload-assets:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      HAS_SA: ${{ secrets.GCP_SERVICE_ACCOUNT_JSON != '' }}
+      ANDROID_PACKAGE_NAME: com.nortons.a8051microcontroller
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Detect changed Play Store images and validate/upload
+        env:
+          GCP_SERVICE_ACCOUNT_JSON: ${{ secrets.GCP_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            ARGS=(--locale "${{ inputs.locale }}")
+            case "${{ inputs.target }}" in
+              screenshots) ARGS+=(--screenshots) ;;
+              icon) ARGS+=(--icon) ;;
+              feature-graphic) ARGS+=(--feature-graphic) ;;
+              all) ARGS+=(--all) ;;
+            esac
+            if [ "${{ inputs.dry_run }}" = "true" ]; then
+              ARGS+=(--dry-run)
+            elif [ "${HAS_SA}" != "true" ]; then
+              echo "::warning::GCP_SERVICE_ACCOUNT_JSON is not set; running dry-run validation only."
+              ARGS+=(--dry-run)
+            fi
+            python3 scripts/upload_play_store_assets.py "${ARGS[@]}"
+            exit 0
+          fi
+
+          BEFORE="${{ github.event.before }}"
+          if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            mapfile -t CHANGED < <(git diff --name-only "$BEFORE" "${{ github.sha }}" -- release/play_store/)
+          else
+            mapfile -t CHANGED < <(git diff-tree --no-commit-id --name-only -r "${{ github.sha }}" -- release/play_store/)
+          fi
+
+          if [ "${#CHANGED[@]}" -eq 0 ]; then
+            echo "No Play Store image files changed in this commit; running dry-run check only."
+            python3 scripts/upload_play_store_assets.py --all --dry-run
+            exit 0
+          fi
+
+          echo "Changed Play Store asset file(s):"
+          printf '  - %s\n' "${CHANGED[@]}"
+
+          ARGS=(--locale en-US --changed-files "${CHANGED[@]}")
+          if [ "${HAS_SA}" != "true" ]; then
+            echo "::warning::GCP_SERVICE_ACCOUNT_JSON is not set; running dry-run validation only."
+            ARGS+=(--dry-run)
+          fi
+          python3 scripts/upload_play_store_assets.py "${ARGS[@]}"

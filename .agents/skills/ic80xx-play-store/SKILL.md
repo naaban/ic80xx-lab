@@ -52,7 +52,10 @@ Optional overrides for `export_play_screenshots.py`:
 ---
 
 ## 3. Manual Workflows & Local Debugging
-- **Auto-sync on push:** `.github/workflows/play-listing.yml` watches:
+- **Changed-file-only image automator (pure Python stdlib + `openssl`):**
+  - Script: `scripts/upload_play_store_assets.py` (`--dry-run --all`, `--screenshots`, `--icon`, `--feature-graphic`, `--changed-files ...`, `--sa-file ~/Downloads/sa.json`)
+  - Workflow: `.github/workflows/play-store-assets.yml` (detects changed PNGs under `release/play_store/` and replaces **only** changed image groups on push to `main` / `release/**`, plus manual `target` dispatch).
+- **Auto-sync listing text & graphics on push:** `.github/workflows/play-listing.yml` watches:
   - `release/play_store/**`
   - `scripts/sync_play_store_assets.mjs`
   - `.github/workflows/play-listing.yml`
