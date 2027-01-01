@@ -17,7 +17,7 @@ class AboutScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('IC80XX-Lab', style: AppTypography.titleLg),
+                Text('IC80XX Lab', style: AppTypography.titleLg),
                 SizedBox(height: 4),
                 Text('Version 2.0.0+10001', style: AppTypography.mono),
                 Text('Package: com.nortons.a8051microcontroller',

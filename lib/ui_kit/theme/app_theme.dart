@@ -35,6 +35,12 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
+        titleTextStyle: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3,
+          color: ext.text,
+        ),
       ),
       cardTheme: CardThemeData(
         color: ext.surface,
@@ -42,17 +48,13 @@ class AppTheme {
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.brMd,
-          side: BorderSide(
-            color: ext.border.withValues(alpha: ext.isDark ? 0.9 : 0.7),
-          ),
+          side: BorderSide(color: ext.border),
         ),
       ),
       dividerTheme: DividerThemeData(color: ext.border, thickness: 1, space: 1),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: ext.isDark
-            ? AppColors.darkBg.withValues(alpha: 0.7)
-            : AppColors.lightSurface,
+        fillColor: ext.isDark ? ext.surfaceCard : ext.surface,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         border: OutlineInputBorder(
@@ -65,14 +67,32 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: AppRadius.brSm,
-          borderSide: BorderSide(color: ext.primary, width: 1.6),
+          borderSide: BorderSide(color: ext.primary, width: 1.5),
         ),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: ext.surfaceCard,
         selectedColor: ext.primary.withValues(alpha: ext.isDark ? 0.24 : 0.14),
+        checkmarkColor: ext.primary,
+        labelStyle: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w500,
+          color: ext.text,
+        ),
+        secondaryLabelStyle: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+          color: ext.primary,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         side: BorderSide(color: ext.border),
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.brSm),
+      ),
+      sliderTheme: SliderThemeData(
+        activeTrackColor: ext.primary,
+        thumbColor: ext.primary,
+        inactiveTrackColor: ext.border,
+        trackHeight: 3,
       ),
     );
   }

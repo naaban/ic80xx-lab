@@ -1,0 +1,53 @@
+name: Play Store Track Status (Read-Only)
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+
+jobs:
+  inspect-tracks:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Query Google Play tracks and listing counts (read-only)
+        env:
+          GCP_SERVICE_ACCOUNT_JSON: ${{ secrets.GCP_SERVICE_ACCOUNT_JSON }}
+          PACKAGE_NAME: com.nortons.a8051microcontroller
+        run: |
+          node - <<'EOF'
+          const crypto = require('crypto');
+          const sa = JSON.parse(process.env.GCP_SERVICE_ACCOUNT_JSON);
+          const pkg = process.env.PACKAGE_NAME;
+          const b64u = (x) => Buffer.from(x).toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+          (async () => {
+            const now = Math.floor(Date.now() / 1000);
+            const head = b64u(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+            const claim = b64u(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/androidpublisher', aud: sa.token_uri || 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }));
+            const s = crypto.createSign('RSA-SHA256'); s.update(`${head}.${claim}`);
+            const jwt = `${head}.${claim}.${b64u(s.sign(sa.private_key))}`;
+            const tok = await (await fetch(sa.token_uri || 'https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwt }) })).json();
+            const base = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${pkg}`;
+            const h = { Authorization: `Bearer ${tok.access_token}`, 'Content-Type': 'application/json' };
+            const edit = await (await fetch(`${base}/edits`, { method: 'POST', headers: h, body: '{}' })).json();
+            try {
+              const tracks = await (await fetch(`${base}/edits/${edit.id}/tracks`, { headers: h })).json();
+              console.log(JSON.stringify((tracks.tracks || []).map(t => ({ track: t.track, releases: (t.releases || []).map(r => ({ status: r.status, name: r.name, versionCodes: r.versionCodes })) })), null, 2));
+              const ls = await (await fetch(`${base}/edits/${edit.id}/listings`, { headers: h })).json();
+              for (const l of ls.listings || []) {
+                console.log(`Listing [${l.language}]: title="${l.title}"`);
+                for (const t of ['icon', 'featureGraphic', 'phoneScreenshots']) {
+                  const r = await (await fetch(`${base}/edits/${edit.id}/listings/${encodeURIComponent(l.language)}/${t}`, { headers: h })).json();
+                  console.log(`  ${t}: ${(r.images || []).length}`);
+                }
+              }
+            } finally {
+              await fetch(`${base}/edits/${edit.id}`, { method: 'DELETE', headers: h });
+            }
+          })();
+          EOF

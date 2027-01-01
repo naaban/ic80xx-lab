@@ -5,6 +5,7 @@ import '../../../ui_kit/theme/brand_theme_extension.dart';
 import '../../../ui_kit/tokens/app_colors.dart';
 import '../../../ui_kit/tokens/app_tokens.dart';
 import '../../../ui_kit/tokens/app_typography.dart';
+import '../../../ui_kit/widgets/lab_components.dart';
 import '../../../ui_kit/widgets/primitives.dart';
 import '../domain/models/ic80xx_models.dart';
 import 'simulator_providers.dart';
@@ -45,16 +46,13 @@ class _AsmDebuggerScreenState extends ConsumerState<AsmDebuggerScreen> {
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Save Experiment Snapshot'),
+        title: const Text('Save Experiment'),
         content: TextField(
           controller: controller,
-          decoration: const InputDecoration(labelText: 'Experiment name'),
+          decoration: const InputDecoration(labelText: 'Snapshot name'),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, controller.text.trim()),
             child: const Text('Save'),
@@ -67,7 +65,7 @@ class _AsmDebuggerScreenState extends ConsumerState<AsmDebuggerScreen> {
           SavedExperiment(
             id: DateTime.now().microsecondsSinceEpoch.toString(),
             name: name,
-            notes: '${ctrl.vm.variant.label} · ${(ctrl.vm.crystalHz / 1e6).toStringAsFixed(4)} MHz',
+            notes: '${ctrl.vm.variant.label} · ${CrystalFrequencyPicker.formatMhz(ctrl.vm.crystalHz)}',
             variantId: ctrl.vm.variant.id,
             crystalHz: ctrl.vm.crystalHz,
             asmSource: _editor.text,
@@ -75,9 +73,7 @@ class _AsmDebuggerScreenState extends ConsumerState<AsmDebuggerScreen> {
           ),
         );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Saved "$name"')),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Saved "$name"')));
   }
 
   @override
@@ -99,7 +95,7 @@ class _AsmDebuggerScreenState extends ConsumerState<AsmDebuggerScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('ASM Step Debugger'),
+        title: const Text('ASM Debugger'),
         actions: [
           IconButton(
             tooltip: 'Save snapshot',
@@ -109,281 +105,290 @@ class _AsmDebuggerScreenState extends ConsumerState<AsmDebuggerScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.space3),
         children: [
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              FilledButton.icon(
-                onPressed: () {
-                  ctrl.assembleAndLoad(_editor.text);
-                  _lastSyncedSource = _editor.text;
-                },
-                icon: const Icon(Icons.build_outlined, size: 18),
-                label: const Text('Assemble'),
-              ),
-              OutlinedButton.icon(
-                onPressed: vm.program.isValid ? ctrl.step : null,
-                icon: const Icon(Icons.skip_next_rounded, size: 18),
-                label: const Text('Step'),
-              ),
-              OutlinedButton.icon(
-                onPressed: vm.program.isValid ? () => ctrl.run() : null,
-                icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                label: const Text('Run'),
-              ),
-              OutlinedButton.icon(
-                onPressed: ctrl.reset,
-                icon: const Icon(Icons.restart_alt_rounded, size: 18),
-                label: const Text('Reset'),
-              ),
-            ],
+          // Single-row compact IDE debug toolbar (never wraps into 3+1)
+          InstrumentSection(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                      shape: const RoundedRectangleBorder(borderRadius: AppRadius.brSm),
+                    ),
+                    onPressed: () {
+                      ctrl.assembleAndLoad(_editor.text);
+                      _lastSyncedSource = _editor.text;
+                    },
+                    child: const Text('Asm', style: TextStyle(fontSize: 12.5)),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                      shape: const RoundedRectangleBorder(borderRadius: AppRadius.brSm),
+                    ),
+                    onPressed: vm.program.isValid ? ctrl.step : null,
+                    child: const Text('Step', style: TextStyle(fontSize: 12.5)),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                      shape: const RoundedRectangleBorder(borderRadius: AppRadius.brSm),
+                    ),
+                    onPressed: vm.program.isValid ? () => ctrl.run() : null,
+                    child: const Text('Run', style: TextStyle(fontSize: 12.5)),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(44, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                    shape: const RoundedRectangleBorder(borderRadius: AppRadius.brSm),
+                  ),
+                  onPressed: ctrl.reset,
+                  child: const Icon(Icons.restart_alt_rounded, size: 18),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
-          if (vm.program.errors.isNotEmpty)
+          // Status / warnings
+          if (vm.program.errors.isNotEmpty || vm.lastError != null || (showWarnings && vm.warnings.isNotEmpty))
             Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: WarningBanner(
-                isFault: true,
-                message: vm.program.errors
-                    .map((e) => 'L${e.lineNumber}: ${e.message}')
-                    .join('\n'),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: Column(
+                children: [
+                  if (vm.program.errors.isNotEmpty)
+                    AccentCallout(
+                      color: AppColors.danger,
+                      message: vm.program.errors.map((e) => 'L${e.lineNumber}: ${e.message}').join('\n'),
+                    ),
+                  if (vm.lastError != null)
+                    AccentCallout(color: AppColors.danger, message: vm.lastError!),
+                  if (showWarnings)
+                    ...vm.warnings.map(
+                      (w) => Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: AccentCallout(
+                          color: w.isFault ? AppColors.danger : AppColors.warning,
+                          message: w.message,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
-          if (vm.lastError != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: WarningBanner(isFault: true, message: vm.lastError!),
-            ),
-          if (showWarnings)
-            ...vm.warnings.map(
-              (w) => Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: WarningBanner(isFault: w.isFault, message: w.message),
-              ),
-            ),
-          LabCard(
+          // Inline register tape + PSW strip
+          InstrumentSection(
+            title: vm.lastTrace ?? 'CPU State',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  vm.lastTrace ?? 'Ready',
+                InlineSpecStrip(
+                  items: [
+                    (label: 'PC', value: _h4(vm.pc), accent: brand.primary),
+                    (label: 'ACC', value: _h2(vm.acc), accent: AppColors.secondary),
+                    (label: 'B', value: _h2(vm.b), accent: null),
+                    (label: 'SP', value: _h2(vm.sp), accent: AppColors.info),
+                    (label: 'MC', value: '${vm.totalCycles}', accent: null),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                RegisterBitStrip(
+                  title: 'PSW (0xD0) · Bank ${vm.registerBank}',
+                  value: vm.psw,
+                  changedMask: vm.lastPswChangedMask,
+                  bitLabels: const ['CY', 'AC', 'F0', 'RS1', 'RS0', 'OV', '—', 'P'],
+                ),
+              ],
+            ),
+          ),
+          // Recessed code editor well
+          InstrumentSection(
+            title: 'Assembly Source',
+            trailing: Text(
+              '${vm.elapsedUs.toStringAsFixed(2)} µs',
+              style: AppTypography.mono.copyWith(fontSize: 11, color: brand.textMuted),
+            ),
+            child: Container(
+              decoration: BoxDecoration(
+                color: AppColors.scopeBg,
+                borderRadius: AppRadius.brSm,
+                border: Border.all(color: brand.border),
+              ),
+              child: TextField(
+                controller: _editor,
+                maxLines: 9,
+                style: AppTypography.mono.copyWith(
+                  fontSize: 12.5,
+                  color: const Color(0xFFE2E8F0),
+                ),
+                decoration: const InputDecoration(
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: EdgeInsets.all(12),
+                  hintText: 'ORG 0000H\nMOV A, #55H\nMOV P1, A\nSJMP \$',
+                ),
+              ),
+            ),
+          ),
+          // PCB-silkscreen LED bar
+          if (showBench)
+            InstrumentSection(
+              title: 'Virtual Port Bench (P${state.selectedLedPort})',
+              trailing: DropdownButtonHideUnderline(
+                child: DropdownButton<int>(
+                  value: state.selectedLedPort,
+                  isDense: true,
                   style: AppTypography.mono.copyWith(
                     fontSize: 12,
                     color: brand.primary,
+                    fontWeight: FontWeight.w700,
                   ),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Expanded(
-                      child: MetricTile(
-                        label: 'PC',
-                        value: '0x${_h4(vm.pc)}',
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: MetricTile(
-                        label: 'ACC / B',
-                        value: '${_h2(vm.acc)} / ${_h2(vm.b)}',
-                        accent: AppColors.secondary,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: MetricTile(
-                        label: 'SP / DPTR',
-                        value: '${_h2(vm.sp)} / ${_h4(vm.dptr)}',
-                        accent: AppColors.info,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Cycles: ${vm.totalCycles} MC  ·  Elapsed: ${vm.elapsedUs.toStringAsFixed(2)} µs  ·  Bank ${vm.registerBank}',
-                  style: AppTypography.mono.copyWith(
-                    fontSize: 11.5,
-                    color: brand.textMuted,
+                  items: List.generate(
+                    4,
+                    (p) => DropdownMenuItem(value: p, child: Text('PORT P$p')),
                   ),
+                  onChanged: (p) {
+                    if (p != null) ctrl.setLedPort(p);
+                  },
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          LabCard(
-            child: RegisterBitStrip(
-              title: 'PSW (0xD0)',
-              value: vm.psw,
-              changedMask: vm.lastPswChangedMask,
-              bitLabels: const ['CY', 'AC', 'F0', 'RS1', 'RS0', 'OV', '—', 'P'],
-            ),
-          ),
-          const SizedBox(height: 10),
-          LabCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('8051 Assembly Source', style: AppTypography.titleMd),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: _editor,
-                  maxLines: 9,
-                  style: AppTypography.mono.copyWith(fontSize: 12.5),
-                  decoration: const InputDecoration(
-                    hintText: 'ORG 0000H\nMOV A, #55H\nMOV P1, A\nSJMP \$',
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (showBench) ...[
-            const SizedBox(height: 10),
-            LabCard(
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                    decoration: BoxDecoration(
+                      color: AppColors.scopeBg,
+                      borderRadius: AppRadius.brSm,
+                      border: Border.all(color: brand.border),
+                    ),
+                    child: Row(
+                      children: List.generate(8, (i) {
+                        final bit = 7 - i;
+                        final pinLevel = (portByte >> bit) & 1;
+                        final floating = state.selectedLedPort == 0 &&
+                            !vm.port0HasPullUp &&
+                            pinLevel == 1;
+                        final lit = floating
+                            ? false
+                            : (vm.ledActiveLow ? pinLevel == 0 : pinLevel == 1);
+                        final baseColor = floating
+                            ? const Color(0xFFF59E0B)
+                            : (vm.ledActiveLow
+                                ? const Color(0xFF22C55E)
+                                : const Color(0xFFFBBF24));
+                        return Expanded(
+                          child: Column(
+                            children: [
+                              Container(
+                                width: 22,
+                                height: 22,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: lit
+                                      ? RadialGradient(
+                                          colors: [Colors.white, baseColor, baseColor.withValues(alpha: 0.7)],
+                                          stops: const [0.0, 0.45, 1.0],
+                                        )
+                                      : null,
+                                  color: lit ? null : const Color(0xFF1E293B),
+                                  border: Border.all(
+                                    color: lit ? baseColor : const Color(0xFF334155),
+                                    width: 1.3,
+                                  ),
+                                  boxShadow: lit
+                                      ? [BoxShadow(color: baseColor.withValues(alpha: 0.55), blurRadius: 8)]
+                                      : null,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'P${state.selectedLedPort}.$bit',
+                                style: AppTypography.mono.copyWith(
+                                  fontSize: 9.5,
+                                  color: const Color(0xFF94A3B8),
+                                ),
+                              ),
+                              Text(
+                                floating ? 'Z' : '$pinLevel',
+                                style: AppTypography.mono.copyWith(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: floating ? const Color(0xFFF59E0B) : (lit ? baseColor : const Color(0xFF64748B)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
-                      const Expanded(
-                        child: Text('Virtual LED Bar',
-                            style: AppTypography.titleMd),
-                      ),
-                      DropdownButton<int>(
-                        value: state.selectedLedPort,
-                        underline: const SizedBox.shrink(),
-                        items: List.generate(
-                          4,
-                          (p) => DropdownMenuItem(value: p, child: Text('P$p')),
+                      Expanded(
+                        child: SwitchListTile.adaptive(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Active-LOW Sink', style: TextStyle(fontSize: 12.5)),
+                          value: vm.ledActiveLow,
+                          onChanged: ctrl.setLedActiveLow,
                         ),
-                        onChanged: (p) {
-                          if (p != null) ctrl.setLedPort(p);
-                        },
+                      ),
+                      Expanded(
+                        child: SwitchListTile.adaptive(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('P0 Pull-Up', style: TextStyle(fontSize: 12.5)),
+                          value: vm.port0HasPullUp,
+                          onChanged: ctrl.setPort0PullUp,
+                        ),
                       ),
                     ],
-                  ),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      FilterChip(
-                        label: Text(vm.ledActiveLow
-                            ? 'Active-LOW (Sink)'
-                            : 'Active-HIGH (Source)'),
-                        selected: vm.ledActiveLow,
-                        onSelected: ctrl.setLedActiveLow,
-                      ),
-                      FilterChip(
-                        label: Text(vm.port0HasPullUp
-                            ? 'P0 Pull-Up ON'
-                            : 'P0 Pull-Up OFF'),
-                        selected: vm.port0HasPullUp,
-                        onSelected: ctrl.setPort0PullUp,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: List.generate(8, (i) {
-                      final bit = 7 - i;
-                      final pinLevel = (portByte >> bit) & 1;
-                      final floating = state.selectedLedPort == 0 &&
-                          !vm.port0HasPullUp &&
-                          pinLevel == 1;
-                      final lit = floating
-                          ? false
-                          : (vm.ledActiveLow ? pinLevel == 0 : pinLevel == 1);
-                      final color = floating
-                          ? AppColors.warning
-                          : lit
-                              ? (vm.ledActiveLow
-                                  ? brand.signalHigh
-                                  : brand.secondary)
-                              : brand.border;
-                      return Expanded(
-                        child: Column(
-                          children: [
-                            Container(
-                              width: 24,
-                              height: 24,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: lit
-                                    ? color
-                                    : color.withValues(alpha: 0.25),
-                                border: Border.all(color: color, width: 1.5),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'b$bit',
-                              style: AppTypography.mono.copyWith(fontSize: 10),
-                            ),
-                            Text(
-                              floating ? 'Z' : '$pinLevel',
-                              style: AppTypography.mono.copyWith(
-                                fontSize: 10,
-                                color: floating
-                                    ? brand.secondary
-                                    : brand.textMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }),
                   ),
                   if (vm.serialTxLog.isNotEmpty) ...[
-                    const SizedBox(height: 10),
                     const Divider(),
                     const SizedBox(height: 6),
                     Text(
                       'UART TX: "${String.fromCharCodes(vm.serialTxLog.map((b) => (b >= 32 && b < 127) ? b : 46))}"  (${vm.serialTxLog.map(_h2).join(' ')})',
-                      style: AppTypography.mono.copyWith(color: brand.signalInfo),
+                      style: AppTypography.mono.copyWith(fontSize: 12, color: brand.signalInfo),
                     ),
                   ],
                 ],
               ),
             ),
-          ],
-          const SizedBox(height: 10),
-          LabCard(
+          // Hex dump
+          InstrumentSection(
+            title: 'Internal RAM (00H–2FH)',
+            showBottomDivider: false,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('IRAM (00H–2FH · Bit Area 20H–2FH Highlighted)',
-                    style: AppTypography.titleMd),
-                const SizedBox(height: 8),
-                ...List.generate(6, (row) {
-                  final base = row * 8;
-                  final isBitArea = base >= 0x20 && base <= 0x2F;
-                  final bytes = List.generate(
-                    8,
-                    (c) => _h2(vm.iram[base + c]),
-                  ).join(' ');
-                  return Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: isBitArea
-                          ? brand.primary.withValues(alpha: 0.08)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        '${_h2(base)}H:  $bytes',
-                        style: AppTypography.mono,
-                      ),
-                    ),
-                  );
-                }),
-              ],
+              children: List.generate(6, (row) {
+                final base = row * 8;
+                final isBitArea = base >= 0x20 && base <= 0x2F;
+                final bytes = List.generate(8, (c) => _h2(vm.iram[base + c])).join(' ');
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                  color: isBitArea ? brand.primary.withValues(alpha: 0.08) : Colors.transparent,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text('${_h2(base)}H   $bytes', style: AppTypography.mono),
+                  ),
+                );
+              }),
             ),
           ),
         ],

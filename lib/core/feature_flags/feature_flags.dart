@@ -43,7 +43,7 @@ class AppMetaConfig extends Equatable {
   final String androidAppId;
 
   factory AppMetaConfig.fromJson(Map<String, dynamic> json) => AppMetaConfig(
-        name: (json['name'] as String?) ?? 'IC80XX-Lab',
+        name: (json['name'] as String?) ?? 'IC80XX Lab',
         subtitle: (json['subtitle'] as String?) ?? '',
         icon: (json['icon'] as String?) ?? 'memory',
         androidAppId:

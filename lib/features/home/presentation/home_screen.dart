@@ -5,11 +5,8 @@ import '../../../core/feature_flags/feature_flag_service.dart';
 import '../../../core/storage/app_settings_provider.dart';
 import '../../../ui_kit/theme/brand_theme_extension.dart';
 import '../../../ui_kit/tokens/app_colors.dart';
-import '../../../ui_kit/tokens/app_tokens.dart';
-import '../../../ui_kit/tokens/app_typography.dart';
 import '../../../ui_kit/tokens/icon_registry.dart';
 import '../../../ui_kit/widgets/lab_components.dart';
-import '../../../ui_kit/widgets/primitives.dart';
 import '../../learn/domain/ic80xx_learn_data.dart';
 import '../../simulator/domain/data/ic80xx_scenarios.dart';
 import '../../simulator/domain/models/ic80xx_models.dart';
@@ -38,20 +35,8 @@ class HomeScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              flags.isInitialized ? flags.config.app.name : 'IC80XX-Lab',
-              style: AppTypography.titleLg,
-            ),
-            Text(
-              flags.isInitialized
-                  ? flags.config.app.subtitle
-                  : '8051 & 80XX Microcontroller Lab',
-              style: AppTypography.bodySm.copyWith(color: brand.textMuted),
-            ),
-          ],
+        title: Text(
+          flags.isInitialized ? flags.config.app.name : 'IC80XX Lab',
         ),
         actions: [
           IconButton(
@@ -71,7 +56,6 @@ class HomeScreen extends ConsumerWidget {
               ? (layout?.homeModeColumnsMd ?? 4)
               : (layout?.homeModeColumnsXs ?? 2);
 
-          // Driven directly from assets/config/all.json — no duplicated metadata.
           final quickItems = flags.isInitialized
               ? _quickFeatureIds
                   .where(flags.isEnabled)
@@ -94,135 +78,109 @@ class HomeScreen extends ConsumerWidget {
               : const <FeatureTileItem>[];
 
           return ListView(
-            padding: const EdgeInsets.all(AppSpacing.space3),
             children: [
-              if (layout?.showHeroChip ?? true) ...[
-                LabCard(
-                  tintColor: brand.primary,
-                  padding: const EdgeInsets.all(AppSpacing.space4),
+              if (layout?.showHeroChip ?? true)
+                InstrumentSection(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.memory_rounded,
-                              color: brand.primary, size: 28),
+                          Expanded(
+                            child: InstrumentDropdown<String>(
+                              label: 'Target Device',
+                              value: activeChips.any((c) => c.id == settings.defaultChipId)
+                                  ? settings.defaultChipId
+                                  : (activeChips.isNotEmpty ? activeChips.first.id : '8051'),
+                              items: activeChips.map((c) => c.id).toList(),
+                              labelBuilder: (id) =>
+                                  activeChips.firstWhere((c) => c.id == id).name,
+                              onChanged: (id) {
+                                ref.read(appSettingsProvider.notifier).setDefaultChip(id);
+                                ref.read(asmLabProvider.notifier).setVariant(Mcs51Variant.fromId(id));
+                              },
+                            ),
+                          ),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(variant.label,
-                                    style: AppTypography.titleLg),
-                                Text(
-                                  '${variant.internalRomKb} KB ROM · ${variant.internalRamBytes} B RAM · ${variant.timerCount} Timers · ${CrystalFrequencyPicker.formatMhz(settings.defaultCrystalHz)}',
-                                  style: AppTypography.mono.copyWith(
-                                    fontSize: 11.5,
-                                    color: brand.textMuted,
-                                  ),
-                                ),
-                              ],
+                            child: InstrumentDropdown<double>(
+                              label: 'Clock (XTAL)',
+                              value: CrystalFrequencyPicker.defaultPresetsHz.contains(settings.defaultCrystalHz)
+                                  ? settings.defaultCrystalHz
+                                  : 11059200,
+                              items: CrystalFrequencyPicker.defaultPresetsHz,
+                              labelBuilder: CrystalFrequencyPicker.formatMhz,
+                              onChanged: (hz) {
+                                ref.read(appSettingsProvider.notifier).setDefaultCrystal(hz);
+                                ref.read(asmLabProvider.notifier).setCrystal(hz);
+                              },
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
-                      OptionChipGroup<String>(
-                        options: activeChips.map((c) => c.id).toList(),
-                        selected: settings.defaultChipId,
-                        labelBuilder: (id) =>
-                            activeChips.firstWhere((c) => c.id == id).name,
-                        onSelected: (id) {
-                          ref
-                              .read(appSettingsProvider.notifier)
-                              .setDefaultChip(id);
-                          ref
-                              .read(asmLabProvider.notifier)
-                              .setVariant(Mcs51Variant.fromId(id));
-                        },
+                      const SizedBox(height: 16),
+                      InlineSpecStrip(
+                        items: [
+                          (label: 'ROM', value: '${variant.internalRomKb} KB', accent: null),
+                          (label: 'RAM', value: '${variant.internalRamBytes} B', accent: null),
+                          (
+                            label: '1 MC',
+                            value: '${(12.0 / settings.defaultCrystalHz * 1e6).toStringAsFixed(3)} µs',
+                            accent: brand.primary,
+                          ),
+                          (
+                            label: 'Quiz',
+                            value: '${quiz.values.where((v) => v).length}/${Ic80xxLearnData.quizQuestions.length}',
+                            accent: saved.isNotEmpty ? AppColors.secondary : null,
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: AppSpacing.space3),
-              ],
-              if (layout?.showProgressCard ?? true) ...[
-                Row(
-                  children: [
-                    Expanded(
-                      child: MetricTile(
-                        label: 'Quiz Mastery',
-                        value:
-                            '${quiz.values.where((v) => v).length}/${Ic80xxLearnData.quizQuestions.length}',
-                        subtitle: 'Tap to continue',
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: MetricTile(
-                        label: 'Saved Labs',
-                        value: '${saved.length}',
-                        accent: AppColors.secondary,
-                        subtitle: 'Local snapshots',
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: MetricTile(
-                        label: '1 MC (µs)',
-                        value: (12.0 / settings.defaultCrystalHz * 1e6)
-                            .toStringAsFixed(3),
-                        accent: AppColors.info,
-                        subtitle: 'f_osc ÷ 12',
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.space4),
-              ],
-              if (quickItems.isNotEmpty) ...[
-                const SectionHeader(title: 'Quick Launch'),
-                DynamicFeatureGrid(
-                  items: quickItems,
-                  columns: quickCols,
-                  childAspectRatio: wide ? 1.5 : 1.38,
-                ),
-              ],
-              if (layout?.showFeaturedScenarios ?? true) ...[
-                const SizedBox(height: AppSpacing.space4),
-                SectionHeader(
-                  title: 'Featured Fault & Lab Demos',
-                  trailing: TextButton(
-                    onPressed: () =>
-                        context.push(flags.resolveRoute('scenarios')),
-                    child: const Text('See all'),
+              if (quickItems.isNotEmpty)
+                InstrumentSection(
+                  title: 'Workbench',
+                  child: DynamicFeatureGrid(
+                    items: quickItems,
+                    columns: quickCols,
+                    childAspectRatio: wide ? 1.9 : 1.75,
                   ),
                 ),
-                ...Ic80xxScenarios.all.take(3).map(
-                      (s) => Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: FeatureActionTile(
-                          tintCard: s.isFaultDemo,
-                          item: FeatureTileItem(
-                            id: s.id,
-                            title: s.title,
-                            description: s.description,
-                            icon: s.isFaultDemo
-                                ? Icons.warning_amber_rounded
-                                : Icons.science_outlined,
-                            color: s.isFaultDemo
-                                ? AppColors.danger
-                                : AppColors.success,
-                            badgeLabel: s.isFaultDemo ? 'FAULT' : 'DEMO',
-                            onTap: () {
-                              ref.read(asmLabProvider.notifier).loadScenario(s);
-                              context.push(flags.resolveRoute('asm_debugger'));
-                            },
-                          ),
-                        ),
-                      ),
+              if (layout?.showFeaturedScenarios ?? true)
+                InstrumentSection(
+                  title: 'Bench Scenarios & Faults',
+                  showBottomDivider: false,
+                  trailing: TextButton(
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 28),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-              ],
+                    onPressed: () => context.push(flags.resolveRoute('scenarios')),
+                    child: const Text('All 10 →'),
+                  ),
+                  child: Column(
+                    children: Ic80xxScenarios.all
+                        .take(3)
+                        .map(
+                          (s) => Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: AccentCallout(
+                              title: s.title,
+                              message: s.description,
+                              color: s.isFaultDemo ? AppColors.danger : brand.primary,
+                              onTap: () {
+                                ref.read(asmLabProvider.notifier).loadScenario(s);
+                                context.push(flags.resolveRoute('asm_debugger'));
+                              },
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ),
             ],
           );
         },

@@ -41,6 +41,13 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test --reporter=compact
+      - name: Check mobile E2E script syntax
+        run: |
+          if ls automation/mobile/*.mjs automation/mobile/specs/*.mjs >/dev/null 2>&1; then
+            for f in automation/mobile/*.mjs automation/mobile/specs/*.mjs; do
+              [ -f "$f" ] && node --check "$f"
+            done
+          fi
 
   check-android-build:
     needs: analyze-and-test

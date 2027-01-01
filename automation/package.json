@@ -1,0 +1,20 @@
+{
+  "name": "ic80xx-automation",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Modular on-device Android E2E automation suites for IC80XX-Lab.",
+  "type": "module",
+  "scripts": {
+    "check": "node --check mobile/ic80xx_adb_driver.mjs && node --check mobile/test-ic80xx-mobile-e2e.mjs && node --check mobile/specs/routes.mjs && node --check mobile/specs/helpers.mjs && node --check mobile/specs/01-home-shell.spec.mjs && node --check mobile/specs/02-learn.spec.mjs && node --check mobile/specs/03-lab.spec.mjs && node --check mobile/specs/04-settings.spec.mjs && node --check ../scripts/sync_play_store_assets.mjs",
+    "export:play-screenshots": "python3 ../scripts/export_play_screenshots.py",
+    "sync:play:dry-run": "node ../scripts/sync_play_store_assets.mjs --dry-run",
+    "test:mobile": "node mobile/test-ic80xx-mobile-e2e.mjs",
+    "test:mobile:skip-install": "node mobile/test-ic80xx-mobile-e2e.mjs --skip-install",
+    "test:mobile:home": "node mobile/test-ic80xx-mobile-e2e.mjs --skip-install --only=home",
+    "test:mobile:learn": "node mobile/test-ic80xx-mobile-e2e.mjs --skip-install --only=learn",
+    "test:mobile:lab": "node mobile/test-ic80xx-mobile-e2e.mjs --skip-install --only=lab",
+    "test:mobile:settings": "node mobile/test-ic80xx-mobile-e2e.mjs --skip-install --only=settings",
+    "test:flutter": "cd .. && flutter test --reporter=compact",
+    "test:flutter:e2e": "cd .. && flutter test test/automation/ --reporter=compact"
+  }
+}

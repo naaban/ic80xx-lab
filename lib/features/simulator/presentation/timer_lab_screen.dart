@@ -5,7 +5,6 @@ import '../../../ui_kit/tokens/app_colors.dart';
 import '../../../ui_kit/tokens/app_tokens.dart';
 import '../../../ui_kit/tokens/app_typography.dart';
 import '../../../ui_kit/widgets/lab_components.dart';
-import '../../../ui_kit/widgets/primitives.dart';
 import '../domain/engine/mcs51_timer_engine.dart';
 
 class TimerLabScreen extends StatefulWidget {
@@ -35,137 +34,147 @@ class _TimerLabScreenState extends State<TimerLabScreen> {
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
-    final showExt =
-        FeatureFlagService.instance.isEnabled('timer_lab:externalCounter');
+    final showExt = FeatureFlagService.instance.isEnabled('timer_lab:externalCounter');
     final progress = _t.maxCount > 0 ? _t.currentCount / _t.maxCount : 0.0;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Timer / Counter Lab')),
       body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.space3),
         children: [
-          LabCard(
-            tintColor: brand.primary,
+          InstrumentSection(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(_t.modeLabel, style: AppTypography.titleMd),
-                const SizedBox(height: 8),
+                InstrumentDropdown<int>(
+                  label: 'Timer 0 Mode (TMOD M1:M0)',
+                  value: _t.mode,
+                  items: const [0, 1, 2, 3],
+                  labelBuilder: (m) => switch (m) {
+                    0 => 'Mode 0 — 13-bit (8192)',
+                    1 => 'Mode 1 — 16-bit (65536)',
+                    2 => 'Mode 2 — 8-bit Auto-Reload',
+                    _ => 'Mode 3 — Split Dual 8-bit',
+                  },
+                  onChanged: (m) => setState(() => _t = _t.copyWith(mode: m)),
+                ),
+                const SizedBox(height: 14),
+                InlineSpecStrip(
+                  items: [
+                    (label: 'TH0:TL0', value: '${_h2(_t.th)}:${_h2(_t.tl)}', accent: brand.primary),
+                    (
+                      label: 'TF0 Count',
+                      value: '${_t.overflowCount}',
+                      accent: _t.overflowFlag ? AppColors.danger : AppColors.success,
+                    ),
+                    (
+                      label: 'Period',
+                      value: '${_t.overflowPeriodUs.toStringAsFixed(1)} µs',
+                      accent: null,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                ClipRRect(
+                  borderRadius: AppRadius.brPill,
+                  child: LinearProgressIndicator(
+                    value: progress.clamp(0.0, 1.0),
+                    minHeight: 8,
+                    backgroundColor: brand.surfaceCard,
+                  ),
+                ),
+                if (_t.isGatedBlocked) ...[
+                  const SizedBox(height: 10),
+                  const AccentCallout(
+                    color: AppColors.warning,
+                    message: 'GATE=1 and INT0#=0 — hardware timer paused until INT0# returns HIGH.',
+                  ),
+                ],
+              ],
+            ),
+          ),
+          InstrumentSection(
+            title: 'Control Flags (TCON / TMOD · 0x${_t.tmodNibble.toRadixString(16).toUpperCase()})',
+            child: Column(
+              children: [
                 Row(
                   children: [
                     Expanded(
-                      child: MetricTile(
-                        label: 'TH0 / TL0',
-                        value: '0x${_h2(_t.th)} : 0x${_h2(_t.tl)}',
+                      child: SwitchListTile.adaptive(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('TR0 (Run)', style: TextStyle(fontSize: 13)),
+                        value: _t.runFlag,
+                        onChanged: (v) => setState(() => _t = _t.copyWith(runFlag: v)),
                       ),
                     ),
-                    const SizedBox(width: 8),
                     Expanded(
-                      child: MetricTile(
-                        label: 'Overflows (TF0)',
-                        value: '${_t.overflowCount}',
-                        accent: _t.overflowFlag
-                            ? AppColors.danger
-                            : AppColors.success,
+                      child: SwitchListTile.adaptive(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('GATE', style: TextStyle(fontSize: 13)),
+                        value: _t.gate,
+                        onChanged: (v) => setState(() => _t = _t.copyWith(gate: v)),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                LinearProgressIndicator(
-                  value: progress.clamp(0.0, 1.0),
-                  minHeight: 10,
-                  borderRadius: AppRadius.brPill,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'TMOD Nibble: 0x${_t.tmodNibble.toRadixString(16).toUpperCase()}  ·  Overflow Period: ${_t.overflowPeriodUs.toStringAsFixed(2)} µs (${_t.overflowFrequencyHz.toStringAsFixed(1)} Hz)',
-                  style: AppTypography.mono.copyWith(fontSize: 11.5),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SwitchListTile.adaptive(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('INT0# HIGH', style: TextStyle(fontSize: 13)),
+                        value: _t.intPinHigh,
+                        onChanged: (v) => setState(() => _t = _t.copyWith(intPinHigh: v)),
+                      ),
+                    ),
+                    Expanded(
+                      child: SwitchListTile.adaptive(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('C/T# Counter', style: TextStyle(fontSize: 13)),
+                        value: _t.isCounter,
+                        onChanged: (v) => setState(() => _t = _t.copyWith(isCounter: v)),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
-          if (_t.isGatedBlocked) ...[
-            const SizedBox(height: 8),
-            const WarningBanner(
-              message: 'GATE=1 and INT0#=0! Hardware timer is paused until INT0# returns HIGH.',
-            ),
-          ],
-          const SizedBox(height: 10),
-          LabCard(
+          InstrumentSection(
+            title: 'Reload & Step Clock',
+            showBottomDivider: false,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('TMOD Mode & Control Bits',
-                    style: AppTypography.titleMd),
-                const SizedBox(height: 8),
-                OptionChipGroup<int>(
-                  options: const [0, 1, 2, 3],
-                  selected: _t.mode,
-                  labelBuilder: (m) => 'Mode $m',
-                  onSelected: (m) => setState(() => _t = _t.copyWith(mode: m)),
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    FilterChip(
-                      label: Text('TR0=${_t.runFlag ? 1 : 0}'),
-                      selected: _t.runFlag,
-                      onSelected: (v) => setState(() => _t = _t.copyWith(runFlag: v)),
-                    ),
-                    FilterChip(
-                      label: Text('GATE=${_t.gate ? 1 : 0}'),
-                      selected: _t.gate,
-                      onSelected: (v) => setState(() => _t = _t.copyWith(gate: v)),
-                    ),
-                    FilterChip(
-                      label: Text('INT0#=${_t.intPinHigh ? 1 : 0}'),
-                      selected: _t.intPinHigh,
-                      onSelected: (v) =>
-                          setState(() => _t = _t.copyWith(intPinHigh: v)),
-                    ),
-                    FilterChip(
-                      label: Text('C/T#=${_t.isCounter ? 'Counter' : 'Timer'}'),
-                      selected: _t.isCounter,
-                      onSelected: (v) =>
-                          setState(() => _t = _t.copyWith(isCounter: v)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
                 SliderParameterControl(
-                  label: 'TH0 Reload',
+                  label: 'TH0 Reload Value',
                   valueText: '0x${_h2(_t.th)} (${_t.th})',
                   value: _t.th.toDouble(),
                   min: 0,
                   max: 255,
-                  onChanged: (v) =>
-                      setState(() => _t = _t.copyWith(th: v.round())),
+                  onChanged: (v) => setState(() => _t = _t.copyWith(th: v.round())),
                 ),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
+                const SizedBox(height: 8),
+                Row(
                   children: [
-                    FilledButton(
-                      onPressed: () => setState(
-                          () => _t = Mcs51TimerEngine.tick(_t, ticks: 1)),
-                      child: const Text('+1 MC'),
-                    ),
-                    OutlinedButton(
-                      onPressed: () => setState(
-                          () => _t = Mcs51TimerEngine.tick(_t, ticks: 16)),
-                      child: const Text('+16 MC'),
-                    ),
-                    if (showExt && _t.isCounter)
-                      OutlinedButton.icon(
-                        onPressed: () => setState(() => _t =
-                            Mcs51TimerEngine.tick(_t,
-                                ticks: 1, forceEdge: true)),
-                        icon: const Icon(Icons.electric_bolt, size: 16),
-                        label: const Text('Pulse T0 Pin'),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () => setState(() => _t = Mcs51TimerEngine.tick(_t, ticks: 1)),
+                        child: const Text('+1 MC'),
                       ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => setState(() => _t = Mcs51TimerEngine.tick(_t, ticks: 16)),
+                        child: const Text('+16 MC'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     OutlinedButton(
                       onPressed: () => setState(
                         () => _t = _t.copyWith(
@@ -174,9 +183,25 @@ class _TimerLabScreenState extends State<TimerLabScreen> {
                           overflowCount: 0,
                         ),
                       ),
-                      child: const Text('Clear TF0'),
+                      child: const Text('Clear'),
                     ),
                   ],
+                ),
+                if (showExt && _t.isCounter) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () => setState(() => _t = Mcs51TimerEngine.tick(_t, ticks: 1, forceEdge: true)),
+                      icon: const Icon(Icons.electric_bolt, size: 16),
+                      label: const Text('Inject Falling Edge on T0 (P3.4)'),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                Text(
+                  'Overflow Frequency: ${_t.overflowFrequencyHz.toStringAsFixed(1)} Hz',
+                  style: AppTypography.mono.copyWith(fontSize: 11.5, color: brand.textMuted),
                 ),
               ],
             ),

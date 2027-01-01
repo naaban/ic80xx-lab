@@ -5,7 +5,6 @@ import '../../../ui_kit/tokens/app_colors.dart';
 import '../../../ui_kit/tokens/app_tokens.dart';
 import '../../../ui_kit/tokens/app_typography.dart';
 import '../../../ui_kit/widgets/lab_components.dart';
-import '../../../ui_kit/widgets/primitives.dart';
 import '../../simulator/domain/models/ic80xx_models.dart';
 import '../domain/ic80xx_learn_data.dart';
 
@@ -18,7 +17,7 @@ class PinoutExplorerScreen extends StatefulWidget {
 
 class _PinoutExplorerScreenState extends State<PinoutExplorerScreen> {
   Mcs51Variant _variant = Mcs51Variant.ic8051;
-  int _selectedPin = 39; // P0.0 classic highlight
+  int _selectedPin = 39;
 
   @override
   Widget build(BuildContext context) {
@@ -29,75 +28,119 @@ class _PinoutExplorerScreenState extends State<PinoutExplorerScreen> {
         FeatureFlagService.instance.isEnabled('pinout_explorer:mistakesTip');
 
     return Scaffold(
-      appBar: AppBar(title: const Text('DIP-40 Pinout Explorer')),
-      body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.space3),
+      appBar: AppBar(title: const Text('DIP-40 Pinout')),
+      body: Column(
         children: [
-          OptionChipGroup<Mcs51Variant>(
-            options: Mcs51Variant.values,
-            selected: _variant,
-            labelBuilder: (v) => v.label,
-            onSelected: (v) => setState(() => _variant = v),
-          ),
-          const SizedBox(height: 12),
-          LabCard(
-            tintColor: selected.isActiveLow ? AppColors.danger : brand.primary,
+          InstrumentSection(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                InstrumentDropdown<Mcs51Variant>(
+                  label: 'IC Variant',
+                  value: _variant,
+                  items: Mcs51Variant.values,
+                  labelBuilder: (v) => v.label,
+                  onChanged: (v) => setState(() => _variant = v),
+                ),
+                const SizedBox(height: 12),
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    SignalBadge(
-                      label: 'PIN ${selected.number}',
-                      color: brand.primary,
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: brand.primary.withValues(alpha: brand.isDark ? 0.2 : 0.12),
+                        borderRadius: AppRadius.brSm,
+                      ),
+                      child: Text(
+                        'PIN ${selected.number}',
+                        style: AppTypography.mono.copyWith(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: brand.primary,
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(selected.name, style: AppTypography.titleLg),
-                    ),
-                    SignalBadge(
-                      label: selected.electricalType,
-                      color: AppColors.info,
+                    Text(selected.name, style: AppTypography.titleLg),
+                    const Spacer(),
+                    Text(
+                      selected.electricalType,
+                      style: AppTypography.label.copyWith(
+                        fontSize: 11,
+                        color: brand.textMuted,
+                      ),
                     ),
                   ],
                 ),
                 if (selected.altFunction != '—') ...[
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(
-                    'Alt: ${selected.altFunction}',
-                    style: AppTypography.mono.copyWith(color: brand.secondary),
+                    'ALT: ${selected.altFunction}',
+                    style: AppTypography.mono.copyWith(
+                      fontSize: 12,
+                      color: brand.secondary,
+                    ),
                   ),
                 ],
-                const SizedBox(height: 6),
-                Text(selected.description, style: AppTypography.bodyMd),
+                const SizedBox(height: 4),
+                Text(selected.description, style: AppTypography.bodySm),
                 if (showTips) ...[
                   const SizedBox(height: 8),
-                  WarningBanner(
-                    message: 'Lab Tip: ${selected.mistakeTip}',
-                    isFault: selected.number == 31 || selected.number >= 32 && selected.number <= 39,
+                  AccentCallout(
+                    color: (selected.number == 31 || (selected.number >= 32 && selected.number <= 39))
+                        ? AppColors.danger
+                        : AppColors.warning,
+                    message: selected.mistakeTip,
                   ),
                 ],
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          LabCard(
-            padding: const EdgeInsets.all(10),
-            child: Column(
-              children: List.generate(20, (row) {
-                final left = pins[row]; // 1..20
-                final right = pins[39 - row]; // 40..21
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+              children: [
+                // Physical DIP-40 package visualization with center epoxy body,
+                // top orientation notch, Pin-1 dot, and flanking metallic leads.
+                SizedBox(
+                  height: 20 * 36.0,
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(child: _pinChip(left, isLeft: true)),
-                      const SizedBox(width: 8),
-                      Expanded(child: _pinChip(right, isLeft: false)),
+                      Expanded(
+                        flex: 5,
+                        child: Column(
+                          children: List.generate(
+                            20,
+                            (row) => _buildPinRow(pins[row], isLeft: true),
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 92,
+                        child: CustomPaint(
+                          painter: _DipPackageBodyPainter(
+                            chipLabel: _variant.id.toUpperCase(),
+                            isDark: brand.isDark,
+                          ),
+                          child: const SizedBox.expand(),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 5,
+                        child: Column(
+                          children: List.generate(
+                            20,
+                            (row) => _buildPinRow(pins[39 - row], isLeft: false),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
-                );
-              }),
+                ),
+              ],
             ),
           ),
         ],
@@ -105,75 +148,129 @@ class _PinoutExplorerScreenState extends State<PinoutExplorerScreen> {
     );
   }
 
-  Widget _pinChip(DipPinInfo pin, {required bool isLeft}) {
+  Widget _buildPinRow(DipPinInfo pin, {required bool isLeft}) {
     final brand = context.brand;
     final selected = pin.number == _selectedPin;
-    final fg = selected ? brand.primary : brand.text;
+    final leadColor = selected ? brand.primary : (brand.isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8));
+    final numStyle = AppTypography.mono.copyWith(
+      fontSize: 10.5,
+      color: selected ? brand.primary : brand.textMuted,
+    );
+    final nameStyle = AppTypography.mono.copyWith(
+      fontSize: 11.5,
+      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+      color: selected ? brand.primary : brand.text,
+    );
+
+    final labelWidgets = isLeft
+        ? [
+            Expanded(
+              child: Text(
+                pin.name,
+                textAlign: TextAlign.right,
+                overflow: TextOverflow.ellipsis,
+                style: nameStyle,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text('${pin.number}'.padLeft(2, '0'), style: numStyle),
+            const SizedBox(width: 5),
+            Container(width: 10, height: 5, color: leadColor),
+          ]
+        : [
+            Container(width: 10, height: 5, color: leadColor),
+            const SizedBox(width: 5),
+            Text('${pin.number}'.padLeft(2, '0'), style: numStyle),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                pin.name,
+                textAlign: TextAlign.left,
+                overflow: TextOverflow.ellipsis,
+                style: nameStyle,
+              ),
+            ),
+          ];
+
     return InkWell(
-      borderRadius: AppRadius.brSm,
       onTap: () => setState(() => _selectedPin = pin.number),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 40),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        height: 36,
+        padding: EdgeInsets.only(left: isLeft ? 4 : 0, right: isLeft ? 0 : 4),
         decoration: BoxDecoration(
           color: selected
-              ? brand.primary.withValues(alpha: brand.isDark ? 0.24 : 0.14)
-              : brand.surfaceCard,
-          borderRadius: AppRadius.brSm,
-          border: Border.all(
-            color: selected ? brand.primary : brand.border,
-            width: selected ? 1.5 : 1,
-          ),
+              ? brand.primary.withValues(alpha: brand.isDark ? 0.14 : 0.09)
+              : Colors.transparent,
+          borderRadius: isLeft
+              ? const BorderRadius.horizontal(left: Radius.circular(4))
+              : const BorderRadius.horizontal(right: Radius.circular(4)),
         ),
-        child: Row(
-          children: isLeft
-              ? [
-                  Text(
-                    pin.number.toString().padLeft(2, '0'),
-                    style: AppTypography.mono.copyWith(
-                      fontSize: 11,
-                      color: brand.textMuted,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      pin.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.mono.copyWith(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: fg,
-                      ),
-                    ),
-                  ),
-                ]
-              : [
-                  Expanded(
-                    child: Text(
-                      pin.name,
-                      maxLines: 1,
-                      textAlign: TextAlign.right,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.mono.copyWith(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: fg,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    pin.number.toString().padLeft(2, '0'),
-                    style: AppTypography.mono.copyWith(
-                      fontSize: 11,
-                      color: brand.textMuted,
-                    ),
-                  ),
-                ],
-        ),
+        child: Row(children: labelWidgets),
       ),
     );
   }
+}
+
+class _DipPackageBodyPainter extends CustomPainter {
+  _DipPackageBodyPainter({required this.chipLabel, required this.isDark});
+
+  final String chipLabel;
+  final bool isDark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(0, 0, size.width, size.height),
+      const Radius.circular(6),
+    );
+    final bodyPaint = Paint()
+      ..color = isDark ? const Color(0xFF1A1F26) : const Color(0xFF262D36);
+    final borderPaint = Paint()
+      ..color = isDark ? const Color(0xFF334155) : const Color(0xFF475569)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4;
+
+    canvas.drawRRect(rect, bodyPaint);
+    canvas.drawRRect(rect, borderPaint);
+
+    // Top U-shaped IC orientation notch
+    canvas.drawArc(
+      Rect.fromCenter(center: Offset(size.width / 2, 0), width: 28, height: 22),
+      0,
+      3.14159,
+      true,
+      Paint()..color = isDark ? const Color(0xFF0A0E13) : const Color(0xFFF7F8FA),
+    );
+
+    // Pin-1 circular dimple indicator
+    canvas.drawCircle(
+      const Offset(16, 20),
+      4.5,
+      Paint()..color = const Color(0xFF2DD4BF).withValues(alpha: 0.75),
+    );
+
+    // Vertical silkscreen chip marking
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.rotate(-1.5708);
+    final tp = TextPainter(
+      text: TextSpan(
+        text: '$chipLabel   DIP-40',
+        style: const TextStyle(
+          fontFamily: 'monospace',
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 3.0,
+          color: Color(0xFF94A3B8),
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _DipPackageBodyPainter oldDelegate) =>
+      oldDelegate.chipLabel != chipLabel || oldDelegate.isDark != isDark;
 }

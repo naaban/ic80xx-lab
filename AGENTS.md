@@ -15,12 +15,14 @@ Follow all project rules in `.agents/rules/ic80xx-engineering-workflow.md` and l
 - Never overwrite, re-alias, or convert `8051.jks` in-place without an explicit backup and owner approval.
 - Target platform is **Android only** (Phase 1: full **8051 / 8052 / AT89S51 / 8031**; Phase 2/3 config-gated: **8085A / 8086 / 8255A / 8253**).
 
-## In-Repo Submodule: `gstack`
-Use relevant `gstack` engineering workflow skills from `.agents/skills/gstack/` (`office-hours`, `spec`, `plan-eng-review`, `review`, `test-audit`, `ci-audit`, `ship`, `document-release`, etc.). On a fresh clone, run:
+## In-Repo Submodules
+- `.agents/skills/gstack` — engineering workflow skills (`office-hours`, `spec`, `plan-eng-review`, `review`, `test-audit`, `ci-audit`, `ship`, `document-release`, etc.) in **degraded mode** (skip missing `~/.claude/skills/gstack/bin/*` scripts).
+- `.agents/skills/flutter-agent-plugins` — official Flutter & Dart team agent skills (`flutter-build-responsive-layout`, `flutter-fix-layout-issues`, `flutter-add-widget-test`, `flutter-apply-architecture-best-practices`, etc.).
+
+On a fresh clone, run:
 ```bash
 git submodule update --init --recursive
 ```
-Read `.agents/skills/gstack/<skill>/SKILL.md` directly in **degraded mode** (skip missing `~/.claude/skills/gstack/bin/*` preamble/telemetry scripts and follow the workflow, checklists, and review gates directly).
 
 ## Git Hooks (Husky Setup)
 - Run `npm install` once after cloning to activate Husky hooks (`.husky/`).

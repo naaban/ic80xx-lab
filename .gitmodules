@@ -1,3 +1,6 @@
 [submodule ".agents/skills/gstack"]
 	path = .agents/skills/gstack
 	url = https://github.com/garrytan/gstack
+[submodule ".agents/skills/flutter-agent-plugins"]
+	path = .agents/skills/flutter-agent-plugins
+	url = https://github.com/flutter/agent-plugins.git

@@ -1,7 +1,7 @@
 {
   "version": "2.0.0",
   "app": {
-    "name": "IC80XX-Lab",
+    "name": "IC80XX Lab",
     "subtitle": "8051 & 80XX Microcontroller Lab",
     "icon": "memory",
     "androidAppId": "com.nortons.a8051microcontroller"

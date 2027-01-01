@@ -30,7 +30,7 @@ void main() {
 
   test('3-layer merge preserves base schema and applies dev subtitle overlay', () {
     final cfg = FeatureFlagConfig.mergeJsonLayers(baseJson, devJson);
-    expect(cfg.app.name, 'IC80XX-Lab');
+    expect(cfg.app.name, 'IC80XX Lab');
     expect(cfg.app.subtitle, contains('(Dev)'));
     expect(cfg.app.androidAppId, 'com.nortons.a8051microcontroller');
     expect(cfg.admob.enabled, isFalse);
