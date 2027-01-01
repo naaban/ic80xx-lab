@@ -12,6 +12,7 @@ description: 80xx IC Lab Flutter mobile architecture, pure-Dart simulation isola
 - `lib/features/*/presentation/` — Riverpod providers and screens consuming domain engines and `lib/ui_kit/`.
 - `lib/features/simulator_8085/domain/` — **pure Dart** Intel 8085A 2-pass assembler, real-opcode VM (`S/Z/AC/P/CY`, `INX/DCX` no-flag rule, `INR/DCR` CY-preserved, `DAD` CY-only, `TRAP`/`RST 7.5/6.5/5.5`/`SIM`/`RIM`, `IN`/`OUT` space, `IO/M# · S1 · S0` cycle decode, Step Back, Intel HEX export), disassembler, and 6 scenarios.
 - `lib/features/learn/domain/i8085_learn_data.dart` — exact 40-pin Intel 8085A DIP-40 pinout, status decoding table, and searchable ISA reference.
+- `lib/features/simulator_8255/domain/` & `lib/features/learn/domain/i8255_learn_data.dart` — pure-Dart Intel 8255A PPI control-word engine (Mode 0/1/2, BSR `D7=0`, active-HIGH `RESET` → `9BH`, write-only CW guard), register decode table, and exact 40-pin DIP-40 pinout.
 - `lib/app/` — `Ic80xxLabApp` and isolated `AppRouter.createRouter()`.
 
 ## 2. Electronics Accuracy & Safety Rules

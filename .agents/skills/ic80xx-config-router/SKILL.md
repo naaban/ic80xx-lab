@@ -9,8 +9,8 @@ description: 80xx IC Lab config-driven architecture, 3-file environment JSON lay
 
 ## 1. Unified Feature & Sub-Feature Identifier Convention
 - **Category ID**: `learn`, `simulator`, `calculators`, `settings`
-- **Chip ID**: `8051`, `8052`, `at89s51`, `8031`, `8085a` (enabled); `8086`, `8255a`, `8253` (disabled by default)
-- **Feature ID**: e.g., `pinout_explorer`, `internal_diagram`, `instruction_ref`, `asm_debugger`, `timer_lab`, `uart_lab`, `interrupt_lab`, `bus_timing`, `i8085_lab`, `scenarios`, `calculators`, `saved_experiments`, `quiz_hub`
+- **Chip ID**: `8051`, `8052`, `at89s51`, `8031`, `8085a`, `8255a` (enabled); `8086`, `8253` (disabled by default)
+- **Feature ID**: e.g., `pinout_explorer`, `internal_diagram`, `instruction_ref`, `asm_debugger`, `timer_lab`, `uart_lab`, `interrupt_lab`, `bus_timing`, `i8085_lab`, `i8255_lab`, `scenarios`, `calculators`, `saved_experiments`, `quiz_hub`
 - **Sub-Feature ID (Colon-Qualified)**: `<featureId>:<subFeatureKey>` (e.g., `asm_debugger:virtualBench`, `i8085_lab:interrupts`, `i8085_lab:intelHex`, `i8085_lab:isaRef`, `timer_lab:externalCounter`, `uart_lab:baudErrorMatrix`, `bus_timing:movxDemo`, `calculators:ledBudget`, `pinout_explorer:mistakesTip`)
 
 Use `FeatureFlagService.instance`:

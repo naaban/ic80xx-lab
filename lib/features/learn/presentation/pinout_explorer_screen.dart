@@ -7,6 +7,7 @@ import '../../../ui_kit/tokens/app_typography.dart';
 import '../../../ui_kit/widgets/lab_components.dart';
 import '../../simulator/domain/models/ic80xx_models.dart';
 import '../domain/i8085_learn_data.dart';
+import '../domain/i8255_learn_data.dart';
 import '../domain/ic80xx_learn_data.dart';
 
 class PinoutExplorerScreen extends StatefulWidget {
@@ -24,16 +25,20 @@ class _PinoutExplorerScreenState extends State<PinoutExplorerScreen> {
   Widget build(BuildContext context) {
     final brand = context.brand;
     final show8085 = FeatureFlagService.instance.isChipEnabled('8085a');
+    final show8255 = FeatureFlagService.instance.isChipEnabled('8255a');
     final chipOptions = <({String id, String label})>[
       for (final v in Mcs51Variant.values) (id: v.id, label: v.label),
       if (show8085) (id: '8085a', label: '8085A (Microprocessor)'),
+      if (show8255) (id: '8255a', label: '8255A PPI (Peripheral)'),
     ];
     final activeId = chipOptions.any((c) => c.id == _selectedChipId)
         ? _selectedChipId
         : Mcs51Variant.ic8051.id;
-    final pins = activeId == '8085a'
-        ? I8085LearnData.dip40Pins
-        : Ic80xxLearnData.dip40Pins(Mcs51Variant.fromId(activeId));
+    final pins = switch (activeId) {
+      '8085a' => I8085LearnData.dip40Pins,
+      '8255a' => I8255LearnData.dip40Pins,
+      _ => Ic80xxLearnData.dip40Pins(Mcs51Variant.fromId(activeId)),
+    };
     final selected = pins.firstWhere((p) => p.number == _selectedPin);
     final showTips =
         FeatureFlagService.instance.isEnabled('pinout_explorer:mistakesTip');

@@ -89,6 +89,16 @@ export async function run(driver, context) {
     driver.goBack();
   }, context);
 
+  await runRoutedCase(driver, moduleName, 'i8255_lab', async () => {
+    driver.tap(/8255A PPI Lab/i, { scroll: true });
+    driver.assertVisible(/Control Word Builder/i);
+    driver.tap(/Ports A\/B\/C/i);
+    driver.assertVisible(/Port A \(A1=0, A0=0\)/i);
+    driver.tap(/BSR & Bus/i);
+    driver.assertVisible(/Register Decode Table/i);
+    driver.goBack();
+  }, context);
+
   await runRoutedCase(driver, moduleName, 'scenarios', async () => {
     driver.tap(/Scenarios & Faults/i, { scroll: true });
     driver.assertVisible(/Scenarios & Fault Demos/i);
