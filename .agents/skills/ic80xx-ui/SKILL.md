@@ -1,9 +1,9 @@
 ---
 name: ic80xx-ui
-description: Design system tokens, BrandThemeExtension, AppColors.adaptForDark contrast rules, tabular hex/register typography, and DIP-40 / Logic Analyzer UI rules for IC80XX-Lab.
+description: Design system tokens, BrandThemeExtension, AppColors.adaptForDark contrast rules, tabular hex/register typography, and DIP-40 / Logic Analyzer UI rules for 80xx IC Lab.
 ---
 
-# IC80XX-Lab UI Kit Guide
+# 80xx IC Lab UI Kit Guide
 
 ## 1. Design System & Tokens (`lib/ui_kit/tokens/`)
 - **Palette**: Lab Teal primary (`#0F766E` light / `#2DD4BF` dark), Signal Amber secondary (`#D97706` light / `#FBBF24` dark), Logic High Green (`#16A34A` / `#4ADE80`), Fault Red (`#DC2626` / `#F87171`), Info Slate/Blue (`#0284C7` / `#38BDF8`).

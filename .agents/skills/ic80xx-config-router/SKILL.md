@@ -1,11 +1,11 @@
 ---
 name: ic80xx-config-router
-description: IC80XX-Lab config-driven architecture, 3-file environment JSON layering, chip-variant gating, unified feature:subfeature identifiers, and router.json resolution.
+description: 80xx IC Lab config-driven architecture, 3-file environment JSON layering, chip-variant gating, unified feature:subfeature identifiers, and router.json resolution.
 ---
 
 # Config-Driven & Router-Driven Architecture Guide
 
-IC80XX-Lab separates **feature/chip/UI configuration**, **environment overrides**, and **navigation routes** into versioned JSON assets loaded at startup by `FeatureFlagService` (`lib/core/feature_flags/feature_flag_service.dart`) and `RouterConfigRegistry` (`lib/core/feature_flags/router_config.dart`).
+80xx IC Lab separates **feature/chip/UI configuration**, **environment overrides**, and **navigation routes** into versioned JSON assets loaded at startup by `FeatureFlagService` (`lib/core/feature_flags/feature_flag_service.dart`) and `RouterConfigRegistry` (`lib/core/feature_flags/router_config.dart`).
 
 ## 1. Unified Feature & Sub-Feature Identifier Convention
 - **Category ID**: `learn`, `simulator`, `calculators`, `settings`

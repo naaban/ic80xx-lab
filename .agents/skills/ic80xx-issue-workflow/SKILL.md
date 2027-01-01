@@ -1,6 +1,6 @@
 ---
 name: ic80xx-issue-workflow
-description: Issue creation, task-list syncing, branch/commit conventions, PR multi-angle review gates, and auto-close automation for IC80XX-Lab.
+description: Issue creation, task-list syncing, branch/commit conventions, PR multi-angle review gates, and auto-close automation for 80xx IC Lab.
 ---
 
 # Issue Creator, Fixer & PR Workflow Guide
@@ -10,8 +10,8 @@ Every feature, bug fix, refactor, or release task follows an issue-linked lifecy
 ## 1. Issue Creation & Syncing
 - **Issue Templates** (`.github/ISSUE_TEMPLATE/`):
   - `bug.yml` (`[bug: ]`, label `type:bug`) — module, repro steps, expected vs actual, priority.
-  - `feature.yml` (`[feat: ]`, labels `type:feature`, `priority:P1`) — module, branch, target (active release branch `release/ic80xx_lab_<version>` or `develop`), acceptance criteria, test requirements.
-  - `release.yml` (`[release: ]`, labels `type:release`, `priority:P0`) — release branch, tag (`aN`/`bN`/`rN`), Play track, `version_code`, release notes.
+  - `feature.yml` (`[feat: ]`, labels `type:feature`, `priority:P1`) — module, branch, target (active release branch `release/ic80xx_lab_<version>`, currently `release/ic80xx_lab_2.0.1`, or `develop`), acceptance criteria, test requirements.
+  - `release.yml` (`[release: ]`, labels `type:release`, `priority:P0`) — cut a **new** `release/ic80xx_lab_<version>` branch whenever the semantic version changes; specify tag (`aN`/`bN`/`rN`), Play track, `version_code`, release notes.
 - **Batch Sync from `projects/TASK_LIST.md`**:
   ```bash
   ./scripts/sync_issues_from_task_list.sh --dry-run --file projects/TASK_LIST.md

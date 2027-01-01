@@ -1,4 +1,4 @@
-# IC80XX-Lab Agent Instructions
+# 80xx IC Lab Agent Instructions
 
 Follow all project rules in `.agents/rules/ic80xx-engineering-workflow.md` and load relevant project skills in `.agents/skills/` before modifying architecture, config/routing, UI, signing/release setup, issue/PR workflows, or tests:
 - `ic80xx-config-router`: `.agents/skills/ic80xx-config-router/SKILL.md` (3-layer JSON config, unified feature/sub-feature IDs, chip-variant gating, `router.json` resolution)
@@ -11,7 +11,7 @@ Follow all project rules in `.agents/rules/ic80xx-engineering-workflow.md` and l
 - `ui-ux-pro-max-skill`: `.agents/skills/ui-ux-pro-max-skill/README.md` (local Flutter UI/UX search via `python3 .agents/skills/ui-ux-pro-max-skill/src/ui-ux-pro-max/scripts/search.py --stack flutter`)
 
 ## Repository Context
-- Android package name (`applicationId` / `namespace`): **`com.nortons.a8051microcontroller`** (Dart package: `ic80xx_lab`).
+- Android package name (`applicationId` / `namespace`): **`com.nortons.a8051microcontroller`** (app name: **`80xx IC Lab`**, Dart package: `ic80xx_lab`).
 - Release signing keystore: `8051.jks` (alias `nortons`, `CN=Padmanaban TR, O=Nortons`, valid until Aug 6, 2042). **Never commit** `8051.jks`, `android/key.properties`, or signing passwords.
 - Never overwrite, re-alias, or convert `8051.jks` in-place without an explicit backup and owner approval.
 - Target platform is **Android only** (Phase 1: full **8051 / 8052 / AT89S51 / 8031**; Phase 2/3 config-gated: **8085A / 8086 / 8255A / 8253**).

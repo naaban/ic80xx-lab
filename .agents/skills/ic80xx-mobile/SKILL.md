@@ -1,14 +1,14 @@
 ---
 name: ic80xx-mobile
-description: IC80XX-Lab Flutter mobile architecture, pure-Dart simulation isolation, 8051.jks signing hygiene, and 3-layer test conventions.
+description: 80xx IC Lab Flutter mobile architecture, pure-Dart simulation isolation, 8051.jks signing hygiene, and 3-layer test conventions.
 ---
 
-# IC80XX-Lab Mobile Guide
+# 80xx IC Lab Mobile Guide
 
 ## 1. Architecture Boundaries
 - `lib/core/` — typed JSON config, `FeatureFlagService`, `RouterConfigRegistry`, `SharedPreferences` settings provider.
 - `lib/ui_kit/` — decoupled design system tokens, theme extension, shell, and reusable primitives (no `lib/core/` imports).
-- `lib/features/simulator/domain/` — **pure Dart** (zero Flutter imports): MCS-51 assembler, cycle-accurate VM (with infinite-loop step-budget watchdog), Timer/UART/Interrupt/Bus Timing engines, engineering calculators, and curated scenarios.
+- `lib/features/simulator/domain/` — **pure Dart** (zero Flutter imports): MCS-51 assembler (`DB`/`DW`/`DS`/`EQU`/`SET`/`BIT`/`DATA`/`CODE`), Intel HEX codec, disassembler, cycle-accurate VM (Step Back ring buffer, Step Over, delta trace, coupled Timer 0 ticking, infinite-loop step-budget watchdog), Virtual Bench v2 models (LEDs, switches, HD44780 16×2 LCD 4/8-bit, 7-seg CA/CC, 4×4 keypad, stepper motor, UART terminal), Timer/UART/Interrupt/Bus Timing engines, engineering calculators, and curated scenarios.
 - `lib/features/*/presentation/` — Riverpod providers and screens consuming domain engines and `lib/ui_kit/`.
 - `lib/app/` — `Ic80xxLabApp` and isolated `AppRouter.createRouter()`.
 

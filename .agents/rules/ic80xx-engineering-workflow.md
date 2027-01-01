@@ -1,4 +1,4 @@
-# IC80XX-Lab Workspace Rules
+# 80xx IC Lab Workspace Rules
 
 1. **Config-Driven & Router-Driven Architecture (`ic80xx-config-router`)**:
    - All category/chip/feature/sub-feature visibility, metadata, layout grid counts, and any page-targeted AdMob placements MUST come from the 3-layer merged JSON config (`assets/config/all.json` + `assets/config/{development,production}.json`).
@@ -24,7 +24,7 @@
 
 5. **Git Issue, Branch, PR, Multi-Angle Review & Release Discipline (`ic80xx-issue-workflow`, `ic80xx-release-strategy`, `ic80xx-play-store`)**:
    - Use `.github/ISSUE_TEMPLATE/*.yml` and `scripts/sync_issues_from_task_list.sh` to create/track issues.
-   - Branch names must match `<type>/<issue-id>-<slug>` (exempt: `main`, `develop`, `release/*`); commit messages must reference `#<number>` (enforced via `.husky/`). Target PRs at the active release branch (`release/ic80xx_lab_<version>`, currently `release/ic80xx_lab_2.0.1`) or `develop`, and keep `release/ic80xx_lab_<version>` synced with `develop`.
+   - Branch names must match `<type>/<issue-id>-<slug>` (exempt: `main`, `develop`, `release/*`); commit messages must reference `#<number>` (enforced via `.husky/`). Cut a new `release/ic80xx_lab_<version>` branch whenever the semantic version changes (currently `release/ic80xx_lab_2.0.1`), target PRs for that version at it, and keep prior shipped release branches untouched.
    - Perform and document 4 explicit reviews on every PR before merging: **Regression Review**, **Testing Review**, **Coding & Design Review**, and **Breakage/Security Review**.
    - Use `aN`/`bN`/`rN` tags on `release/ic80xx_lab_<version>` for Play tracks (`internal`, `alpha`, `production`); always pass the 16 KB ELF alignment check (`scripts/verify_16kb_alignment.sh`) and verify the `8051.jks` signer SHA-256 fingerprint.
    - Keep Google Play deployment frozen (`dry_run: true`, `play_status: draft`, `PRODUCTION_DEPLOY_FROZEN=true`, `ENABLE_PLAY_UPLOAD=false`) unless explicitly authorized by the repository owner.
