@@ -1,71 +1,53 @@
 ---
 name: ic80xx-play-store
-description: Automated Google Play Store listing, icon, feature graphic, and screenshot sync pipeline for 80xx IC Lab (com.nortons.a8051microcontroller).
+description: Unified repo-as-source-of-truth workflow for 80xx IC Lab Google Play Store ASO listing text, icon, feature graphic, and screenshots synced automatically via GitHub Actions.
 ---
 
-# 80xx IC Lab — Play Store Listing & Screenshot Auto-Sync Guide
+# 80xx IC Lab — Unified Play Store Listing & Assets Guide
 
-All Google Play Store text and graphics for **`com.nortons.a8051microcontroller`** are versioned under `release/play_store/` and uploaded automatically by `.github/workflows/play-listing.yml` whenever pushed to `main` or `release/**`.
+All Google Play Store text and graphics for **`com.nortons.a8051microcontroller`** (**`80xx IC Lab`**) live under **`release/play_store/`** and sync automatically via ONE workflow: **`.github/workflows/play-store-assets.yml`** (backed by **`scripts/upload_play_store_assets.py`**, pure Python stdlib + `openssl`).
 
-> **Safety Boundary:** `play-listing.yml` updates **store listing text & graphics only**. App binary uploads (`.aab`) remain strictly governed by `ic80xx-release-strategy` and stay frozen (`PRODUCTION_DEPLOY_FROZEN=true`, `ENABLE_PLAY_UPLOAD=false`) unless explicitly authorized.
-
----
-
-## 1. Canonical Brand & Asset Rules
-- **App Name (exact, no hyphen):** `80xx IC Lab`
-- **Package Name:** `com.nortons.a8051microcontroller`
-- **Locale:** auto-detected from Play Console (`en-US`)
-- **Required Asset Specs (enforced by `scripts/sync_play_store_assets.mjs`):**
-
-| Asset Path | Play Type | Constraints |
-|---|---|---|
-| `release/play_store/STORE_LISTING.md` | listing text | `Title` 1..30 chars, `Short Description` 1..80, `Full Description` 1..4000 |
-| `release/play_store/icon_512.png` | `icon` | Exact `512×512` PNG (shows `80XX` chip mark for readability at 48px) |
-| `release/play_store/feature_graphic_1024x500.png` | `featureGraphic` | Exact `1024×500` PNG (shows `80xx IC Lab`) |
-| `release/play_store/screenshots/*.png` | `phoneScreenshots` | Max **8** PNGs, aspect ratio **`<= 2.0:1`**, side bounds `320..3840 px` (sorted alphabetically) |
+> **Safety Boundary:** `play-store-assets.yml` updates **store listing text & graphics only**. App binary uploads (`.aab`) remain governed by `ic80xx-release-strategy` and stay frozen (`PRODUCTION_DEPLOY_FROZEN=true`, `ENABLE_PLAY_UPLOAD=false`) unless explicitly authorized.
 
 ---
 
-## 2. End-to-End Screenshot Refresh Workflow
-Whenever UI screens change, refresh and ship screenshots in 4 steps:
+## 1. Canonical Asset Paths & Specs (`release/play_store/`)
 
+| File | Flag | Play Asset Type | Required Spec |
+|------|------|----------------|---------------|
+| `release/play_store/STORE_LISTING.md` | `--text` | listing copy & ASO | Title (`1..30`), Short (`1..80`), Full (`1..4000`) |
+| `release/play_store/icon_512.png` | `--icon` | `icon` | Exact `512×512` PNG, `<= 1 MB` (`80XX` chip mark) |
+| `release/play_store/feature_graphic_1024x500.png` | `--feature-graphic` | `featureGraphic` | Exact `1024×500` PNG, `<= 15 MB` (`80xx IC Lab`) |
+| `release/play_store/screenshots/*.png` | `--screenshots` | `phoneScreenshots` | `2–8` PNGs, sorted `01_`..`08_`, sides `320..3840px`, ratio `<= 2.0`, `<= 8 MB` |
+
+Current ASO Title: **`80xx IC Lab: 8051 & 8085 Sim`** (`28/30` chars).
+
+### Launcher Icon Parity Rule
+When replacing `release/play_store/icon_512.png`, also update `android/app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png`.
+
+---
+
+## 2. Screenshot Refresh Workflow (`CPH1823`, `1080×2340`)
 ```bash
-# 1. Capture fresh real-device screenshots via on-device E2E runner
+# 1. Capture fresh real-device screenshots (zero ads)
 npm --prefix automation run test:mobile:skip-install
 
-# 2. Crop out Android status/nav bars cleanly -> <= 2.0:1 PNGs in release/play_store/screenshots/
+# 2. Crop Android status/nav bars -> <= 2.0:1 PNGs in release/play_store/screenshots/
 npm --prefix automation run export:play-screenshots
 
-# 3. Validate PNG headers, dimensions, aspect ratios, max-8 cap & text limits offline
-npm --prefix automation run sync:play:dry-run
+# 3. Validate text, PNG headers, dimensions, aspect ratios & caps offline
+python3 scripts/upload_play_store_assets.py --dry-run --all
 
-# 4. Commit & push to main (or release/**) — GitHub Actions uploads automatically!
+# 4. Commit & push to main or release/** — only changed groups upload!
 git add release/play_store/
-git commit -m "chore(play-store): refresh screenshots (#<issue-id>)"
-git push origin main
+git commit -m "chore(play-store): refresh assets (#<issue-id>)"
+git push origin release/ic80xx_lab_2.1.0
 ```
 
-Optional overrides for `export_play_screenshots.py`:
-- `CROP_TOP=<px>` (default `80`)
-- `CROP_BOTTOM=<px>` (default `115`)
-
 ---
 
-## 3. Manual Workflows & Local Debugging
-- **Changed-file-only image automator (pure Python stdlib + `openssl`):**
-  - Script: `scripts/upload_play_store_assets.py` (`--dry-run --all`, `--screenshots`, `--icon`, `--feature-graphic`, `--changed-files ...`, `--sa-file ~/Downloads/sa.json`)
-  - Workflow: `.github/workflows/play-store-assets.yml` (detects changed PNGs under `release/play_store/` and replaces **only** changed image groups on push to `main` / `release/**`, plus manual `target` dispatch).
-- **Auto-sync listing text & graphics on push:** `.github/workflows/play-listing.yml` watches:
-  - `release/play_store/**`
-  - `scripts/sync_play_store_assets.mjs`
-  - `.github/workflows/play-listing.yml`
-- **Manual dispatch:** trigger **Update Play Store Listing & Graphics** in GitHub Actions with `dry_run: true/false`, `language: auto`, `skip_text`, or `skip_images`.
-- **Read-only status check:** trigger **Play Store Track Status (Read-Only)** (`.github/workflows/play-status.yml`) to inspect live tracks, release `versionCodes`, and listing image counts without modifying Play Console.
-- **Required GitHub `production` Secret:** `GCP_SERVICE_ACCOUNT_JSON` (never commit the JSON file or print its contents).
-
----
-
-## 4. Common Pitfalls
-- **Stale duplicate screenshots:** Leaving old files alongside renamed ones triggers `Google Play allows at most 8 phoneScreenshots`. Always delete stale files before pushing and run `npm --prefix automation run sync:play:dry-run`.
-- **Tall phone aspect ratios (`1080×2340` = `2.167:1`):** Rejected by Google Play (`> 2.0:1`). Always run `export:play-screenshots` instead of copying raw `adb screencap` output.
-- **Launcher icon parity:** When replacing `release/play_store/icon_512.png`, also update `android/app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png`.
+## 3. Manual Flags & Automatic Change Detection
+- **On `push` (`main` or `release/**`):** diffs changed files under `release/play_store/` and updates **only** the modified groups in **one atomic Play Developer API edit** (`edits:commit`, discarding on any error). Runs on `ubuntu-latest` (zero load on `ic80xx-oracle-runner`).
+- **On `workflow_dispatch`:** pick `target` (`auto`, `text`, `screenshots`, `icon`, `feature-graphic`, `all`), `locale` (`auto` or `en-US`), and `dry_run`.
+- **CLI flags:** `--all`, `--text`, `--icon`, `--feature-graphic`, `--screenshots`, `--changed-files ...`, `--locale auto|en-US`, `--sa-file <path>`, `--dry-run`.
+- **Play Console UI-only forms:** confirm **Ads**, **Data safety**, and **Store settings → Tags** manually whenever SDKs or data handling change.

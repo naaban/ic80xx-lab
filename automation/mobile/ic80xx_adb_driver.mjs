@@ -231,6 +231,15 @@ export class Ic80xxAdbDriver {
     throw new Error(`Timed out waiting for UI element matching: ${matcher}`);
   }
 
+  exists(matcher, { timeoutMs = 800, pollMs = 300 } = {}) {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      if (this.findNode(matcher)) return true;
+      this.sleep(pollMs);
+    }
+    return false;
+  }
+
   scrollDown({ distanceRatio = 0.45 } = {}) {
     const x = Math.round(this.screenSize.width * 0.5);
     const yStart = Math.round(this.screenSize.height * 0.72);

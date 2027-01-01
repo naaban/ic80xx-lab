@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""Upload Google Play Store graphics (icon, feature graphic, phone screenshots).
+"""Unified Google Play Store listing text & graphic assets uploader.
 
 Uses only the Python standard library plus ``openssl`` for RS256 JWT signing so
-it runs cleanly on both GitHub-hosted and self-hosted runners without pip setup.
+it runs cleanly on GitHub-hosted and self-hosted runners without pip/npm setup.
+
+Supports changed-file-aware atomic uploads (one Play edit commit):
+  - STORE_LISTING.md                  -> updates Title / Short / Full description
+  - icon_512.png                      -> replaces `icon`
+  - feature_graphic_1024x500.png      -> replaces `featureGraphic`
+  - screenshots/*.png                 -> replaces `phoneScreenshots`
 
 Examples:
-  # Validate all local assets without calling Google Play API:
   python3 scripts/upload_play_store_assets.py --dry-run --all
-
-  # Upload only asset types corresponding to git-changed paths:
-  python3 scripts/upload_play_store_assets.py --changed-files release/play_store/screenshots/01_home.png
-
-  # Upload everything using a local service account JSON file:
-  python3 scripts/upload_play_store_assets.py --all --sa-file ~/Downloads/sa.json
+  python3 scripts/upload_play_store_assets.py --changed-files release/play_store/STORE_LISTING.md
+  python3 scripts/upload_play_store_assets.py --screenshots --sa-file ~/Downloads/sa.json
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ import argparse
 import base64
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -32,6 +34,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 STORE_DIR = ROOT / "release" / "play_store"
+LISTING_PATH = STORE_DIR / "STORE_LISTING.md"
 ICON_PATH = STORE_DIR / "icon_512.png"
 FEATURE_GRAPHIC_PATH = STORE_DIR / "feature_graphic_1024x500.png"
 SCREENSHOTS_DIR = STORE_DIR / "screenshots"
@@ -46,6 +49,40 @@ def read_png_size(path: Path) -> tuple[int, int]:
         raise ValueError(f"{path} is not a valid PNG file")
     width, height = struct.unpack(">II", header[16:24])
     return width, height
+
+
+def extract_md_block(md: str, heading: str) -> str:
+    m = re.search(rf"## {re.escape(heading)}[^\n]*\n+```text\n([\s\S]*?)\n```", md)
+    if not m:
+        raise ValueError(f'Missing ```text block under "## {heading}" in {LISTING_PATH}')
+    return m.group(1).strip()
+
+
+def validate_listing(path: Path) -> tuple[dict[str, str], str | None]:
+    if not path.is_file():
+        raise FileNotFoundError(f"Missing store listing file: {path}")
+    md = path.read_text(encoding="utf-8")
+    title = extract_md_block(md, "Title")
+    short_desc = extract_md_block(md, "Short Description")
+    full_desc = extract_md_block(md, "Full Description")
+    if not (1 <= len(title) <= 30):
+        raise ValueError(f"Title length {len(title)} outside 1..30 chars")
+    if not (1 <= len(short_desc) <= 80):
+        raise ValueError(f"Short Description length {len(short_desc)} outside 1..80 chars")
+    if not (1 <= len(full_desc) <= 4000):
+        raise ValueError(f"Full Description length {len(full_desc)} outside 1..4000 chars")
+    website = None
+    wm = re.search(r"## Store Website[^\n]*\n+```text\n([\s\S]*?)\n```", md)
+    if wm:
+        website = wm.group(1).strip() or None
+    return (
+        {
+            "title": title,
+            "shortDescription": short_desc,
+            "fullDescription": full_desc,
+        },
+        website,
+    )
 
 
 def validate_icon(path: Path) -> tuple[int, int]:
@@ -162,15 +199,16 @@ def upload_png(url: str, token: str, path: Path) -> dict:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Upload Play Store graphic assets.")
+    parser = argparse.ArgumentParser(description="Upload Play Store listing text & graphic assets.")
     parser.add_argument(
         "--package",
         default=os.environ.get("ANDROID_PACKAGE_NAME", DEFAULT_PACKAGE),
         help=f"Android applicationId (default: {DEFAULT_PACKAGE})",
     )
-    parser.add_argument("--locale", default="en-US", help="Play listing locale (default: en-US)")
+    parser.add_argument("--locale", default="auto", help="Play listing locale or 'auto' (default: auto)")
     parser.add_argument("--sa-file", help="Path to GCP service account JSON file")
-    parser.add_argument("--all", action="store_true", help="Upload icon, feature graphic, and screenshots")
+    parser.add_argument("--all", action="store_true", help="Upload listing text, icon, feature graphic, and screenshots")
+    parser.add_argument("--text", action="store_true", help="Upload STORE_LISTING.md title & descriptions")
     parser.add_argument("--icon", action="store_true", help="Upload icon_512.png")
     parser.add_argument("--feature-graphic", action="store_true", help="Upload feature_graphic_1024x500.png")
     parser.add_argument("--screenshots", action="store_true", help="Replace phoneScreenshots with screenshots/*.png")
@@ -183,12 +221,15 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="Validate assets without calling Play API")
     args = parser.parse_args()
 
+    upload_text = args.all or args.text
     upload_icon = args.all or args.icon
     upload_feature = args.all or args.feature_graphic
     upload_shots = args.all or args.screenshots
 
     if args.changed_files is not None:
         normalized = [p.replace("\\", "/").lstrip("./") for p in args.changed_files]
+        if "release/play_store/STORE_LISTING.md" in normalized:
+            upload_text = True
         if "release/play_store/icon_512.png" in normalized:
             upload_icon = True
         if "release/play_store/feature_graphic_1024x500.png" in normalized:
@@ -196,9 +237,20 @@ def main() -> int:
         if any(p.startswith("release/play_store/screenshots/") and p.endswith(".png") for p in normalized):
             upload_shots = True
 
-    if not (upload_icon or upload_feature or upload_shots):
-        print("No Play Store image assets changed; nothing to upload.")
+    if not (upload_text or upload_icon or upload_feature or upload_shots):
+        print("No Play Store listing/image assets changed; nothing to upload.")
         return 0
+
+    listing_data = None
+    website_url = None
+    if upload_text:
+        listing_data, website_url = validate_listing(LISTING_PATH)
+        print(
+            f'Validated text: title="{listing_data["title"]}" ({len(listing_data["title"])}/30), '
+            f'short={len(listing_data["shortDescription"])}/80, '
+            f'full={len(listing_data["fullDescription"])}/4000'
+            + (f', website={website_url}' if website_url else '')
+        )
 
     shot_files = sorted(SCREENSHOTS_DIR.glob("*.png")) if upload_shots else []
     if upload_icon:
@@ -231,18 +283,37 @@ def main() -> int:
 
     edit = api_json(f"{base}/edits", token, method="POST", payload={})
     edit_id = edit["id"]
-    print(f"Opened Play edit: {edit_id} (package={args.package}, locale={args.locale})")
 
     try:
+        locale = args.locale
+        if locale == "auto":
+            listings = api_json(f"{base}/edits/{edit_id}/listings", token).get("listings", [])
+            locale = listings[0]["language"] if listings else "en-US"
+        print(f"Opened Play edit: {edit_id} (package={args.package}, locale={locale})")
+
+        if upload_text and listing_data is not None:
+            api_json(
+                f"{base}/edits/{edit_id}/listings/{locale}",
+                token,
+                method="PUT",
+                payload={"language": locale, **listing_data},
+            )
+            print(f'  Updated listing text ({locale}): "{listing_data["title"]}"')
+            if website_url:
+                details = api_json(f"{base}/edits/{edit_id}/details", token, method="GET")
+                details["contactWebsite"] = website_url
+                api_json(f"{base}/edits/{edit_id}/details", token, method="PUT", payload=details)
+                print(f"  Updated contactWebsite: {website_url}")
+
         def replace_image_type(image_type: str, files: list[Path]) -> None:
             try:
-                api_json(f"{base}/edits/{edit_id}/listings/{args.locale}/{image_type}", token, method="DELETE")
+                api_json(f"{base}/edits/{edit_id}/listings/{locale}/{image_type}", token, method="DELETE")
             except urllib.error.HTTPError as e:
                 if e.code != 404:
                     raise
             for fp in files:
                 res = upload_png(
-                    f"{up_base}/edits/{edit_id}/listings/{args.locale}/{image_type}?uploadType=media",
+                    f"{up_base}/edits/{edit_id}/listings/{locale}/{image_type}?uploadType=media",
                     token,
                     fp,
                 )

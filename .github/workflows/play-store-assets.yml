@@ -1,4 +1,4 @@
-name: Upload Play Store Assets
+name: Sync Play Store Listing & Assets
 
 on:
   push:
@@ -6,30 +6,30 @@ on:
       - main
       - 'release/**'
     paths:
-      - 'release/play_store/icon_512.png'
-      - 'release/play_store/feature_graphic_1024x500.png'
-      - 'release/play_store/screenshots/*.png'
+      - 'release/play_store/**'
       - '.github/workflows/play-store-assets.yml'
       - 'scripts/upload_play_store_assets.py'
   workflow_dispatch:
     inputs:
       target:
-        description: 'Which Play Store image assets to upload'
+        description: 'What to sync (auto = changed files, or specific group)'
         type: choice
         required: true
-        default: 'screenshots'
+        default: 'auto'
         options:
+          - auto
+          - text
           - screenshots
           - icon
           - feature-graphic
           - all
       locale:
-        description: 'Play Store listing locale'
+        description: 'Play Store listing locale (auto detects existing listing)'
         type: string
         required: true
-        default: 'en-US'
+        default: 'auto'
       dry_run:
-        description: 'Validate dimensions & ratios only (skip Play upload)'
+        description: 'Validate text limits, dimensions & ratios only (skip Play upload)'
         type: boolean
         required: true
         default: false
@@ -42,7 +42,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  upload-assets:
+  sync-play-store:
     runs-on: ubuntu-latest
     environment: production
     env:
@@ -54,22 +54,20 @@ jobs:
         with:
           fetch-depth: 2
 
-      - name: Detect changed Play Store images and validate/upload
+      - name: Detect changed Play Store text/images and validate/upload
         env:
           GCP_SERVICE_ACCOUNT_JSON: ${{ secrets.GCP_SERVICE_ACCOUNT_JSON }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.target }}" != "auto" ]; then
             ARGS=(--locale "${{ inputs.locale }}")
             case "${{ inputs.target }}" in
+              text) ARGS+=(--text) ;;
               screenshots) ARGS+=(--screenshots) ;;
               icon) ARGS+=(--icon) ;;
               feature-graphic) ARGS+=(--feature-graphic) ;;
               all) ARGS+=(--all) ;;
             esac
-            if [ "${{ inputs.dry_run }}" = "true" ]; then
-              ARGS+=(--dry-run)
-            elif [ "${HAS_SA}" != "true" ]; then
-              echo "::warning::GCP_SERVICE_ACCOUNT_JSON is not set; running dry-run validation only."
+            if [ "${{ inputs.dry_run }}" = "true" ] || [ "${HAS_SA}" != "true" ]; then
               ARGS+=(--dry-run)
             fi
             python3 scripts/upload_play_store_assets.py "${ARGS[@]}"
@@ -84,17 +82,16 @@ jobs:
           fi
 
           if [ "${#CHANGED[@]}" -eq 0 ]; then
-            echo "No Play Store image files changed in this commit; running dry-run check only."
+            echo "No release/play_store/ files changed; running dry-run validation only."
             python3 scripts/upload_play_store_assets.py --all --dry-run
             exit 0
           fi
 
-          echo "Changed Play Store asset file(s):"
+          echo "Changed Play Store file(s):"
           printf '  - %s\n' "${CHANGED[@]}"
 
-          ARGS=(--locale en-US --changed-files "${CHANGED[@]}")
-          if [ "${HAS_SA}" != "true" ]; then
-            echo "::warning::GCP_SERVICE_ACCOUNT_JSON is not set; running dry-run validation only."
+          ARGS=(--locale "${{ inputs.locale || 'auto' }}" --changed-files "${CHANGED[@]}")
+          if [ "${{ inputs.dry_run }}" = "true" ] || [ "${HAS_SA}" != "true" ]; then
             ARGS+=(--dry-run)
           fi
           python3 scripts/upload_play_store_assets.py "${ARGS[@]}"
