@@ -1,5 +1,5 @@
 /**
- * @fileoverview Lightweight ADB + UIAutomator driver for IC80XX Lab on Android.
+ * @fileoverview Lightweight ADB + UIAutomator driver for 80xx IC Lab on Android.
  * Follows Android 10 / ColorOS safety rules:
  * - Retries `uiautomator dump --compressed` on transient null root nodes.
  * - Uses scrollToTop() instead of blind single swipes.

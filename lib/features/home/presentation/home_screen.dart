@@ -36,7 +36,7 @@ class HomeScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          flags.isInitialized ? flags.config.app.name : 'IC80XX Lab',
+          flags.isInitialized ? flags.config.app.name : '80xx IC Lab',
         ),
         actions: [
           IconButton(

@@ -24,7 +24,7 @@ export async function run(driver, context) {
     driver.assertVisible(/LEDs & I\/O/i);
     driver.tap(/LCD 16×2/i);
     driver.tap(/Demo Text/i);
-    driver.assertVisible(/IC80XX Lab Ready/i);
+    driver.assertVisible(/80xx IC Lab/i);
     driver.tap(/7-Seg/i);
     driver.assertVisible(/Common Anode/i);
     driver.tap(/Keypad/i);

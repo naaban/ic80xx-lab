@@ -1,5 +1,5 @@
 /**
- * @fileoverview Modular, Route-Aware On-Device Android E2E Runner for IC80XX-Lab.
+ * @fileoverview Modular, Route-Aware On-Device Android E2E Runner for 80xx IC Lab.
  *
  * Flags:
  *   --skip-install      Reuse already-installed APK
@@ -88,7 +88,7 @@ const driver = new Ic80xxAdbDriver({
 
 async function main() {
   console.log('========================================================================');
-  console.log('IC80XX Lab — Route-Aware Modular Android E2E Suite');
+  console.log('80xx IC Lab — Route-Aware Modular Android E2E Suite');
   console.log(
     `Device: ${driver.device} (${driver.getDeviceModel()}) | Package: ${PACKAGE}`,
   );
@@ -103,7 +103,7 @@ async function main() {
     driver.installApk(DEFAULT_APK);
   }
   driver.coldLaunch();
-  driver.waitFor(/IC80XX Lab/i, { timeoutMs: 25000 });
+  driver.waitFor(/80xx IC Lab/i, { timeoutMs: 25000 });
 
   const context = { startRoute: startRoute || null, started: !startRoute };
   for (const spec of selectedSpecs) {

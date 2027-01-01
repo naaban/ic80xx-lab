@@ -140,7 +140,7 @@ class AsmLabController extends StateNotifier<AsmLabState> {
 
   void loadLcdDemoText() {
     vm.lcd.reset();
-    vm.lcd.writeString('IC80XX Lab Ready', row: 0, col: 0);
+    vm.lcd.writeString('80xx IC Lab', row: 0, col: 0);
     vm.lcd.writeString('HD44780 8/4-bit', row: 1, col: 0);
     _bump();
   }

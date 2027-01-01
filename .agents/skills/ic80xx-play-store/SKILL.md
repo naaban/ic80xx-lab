@@ -1,9 +1,9 @@
 ---
 name: ic80xx-play-store
-description: Automated Google Play Store listing, icon, feature graphic, and screenshot sync pipeline for IC80XX Lab (com.nortons.a8051microcontroller).
+description: Automated Google Play Store listing, icon, feature graphic, and screenshot sync pipeline for 80xx IC Lab (com.nortons.a8051microcontroller).
 ---
 
-# IC80XX Lab — Play Store Listing & Screenshot Auto-Sync Guide
+# 80xx IC Lab — Play Store Listing & Screenshot Auto-Sync Guide
 
 All Google Play Store text and graphics for **`com.nortons.a8051microcontroller`** are versioned under `release/play_store/` and uploaded automatically by `.github/workflows/play-listing.yml` whenever pushed to `main` or `release/**`.
 
@@ -12,7 +12,7 @@ All Google Play Store text and graphics for **`com.nortons.a8051microcontroller`
 ---
 
 ## 1. Canonical Brand & Asset Rules
-- **App Name (exact, no hyphen):** `IC80XX Lab`
+- **App Name (exact, no hyphen):** `80xx IC Lab`
 - **Package Name:** `com.nortons.a8051microcontroller`
 - **Locale:** auto-detected from Play Console (`en-US`)
 - **Required Asset Specs (enforced by `scripts/sync_play_store_assets.mjs`):**
@@ -21,7 +21,7 @@ All Google Play Store text and graphics for **`com.nortons.a8051microcontroller`
 |---|---|---|
 | `release/play_store/STORE_LISTING.md` | listing text | `Title` 1..30 chars, `Short Description` 1..80, `Full Description` 1..4000 |
 | `release/play_store/icon_512.png` | `icon` | Exact `512×512` PNG (shows `80XX` chip mark for readability at 48px) |
-| `release/play_store/feature_graphic_1024x500.png` | `featureGraphic` | Exact `1024×500` PNG (shows `IC80XX Lab`) |
+| `release/play_store/feature_graphic_1024x500.png` | `featureGraphic` | Exact `1024×500` PNG (shows `80xx IC Lab`) |
 | `release/play_store/screenshots/*.png` | `phoneScreenshots` | Max **8** PNGs, aspect ratio **`<= 2.0:1`**, side bounds `320..3840 px` (sorted alphabetically) |
 
 ---
