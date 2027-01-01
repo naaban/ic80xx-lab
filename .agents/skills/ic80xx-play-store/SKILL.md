@@ -51,3 +51,14 @@ git push origin release/ic80xx_lab_2.1.0
 - **On `workflow_dispatch`:** pick `target` (`auto`, `text`, `screenshots`, `icon`, `feature-graphic`, `all`), `locale` (`auto` or `en-US`), and `dry_run`.
 - **CLI flags:** `--all`, `--text`, `--icon`, `--feature-graphic`, `--screenshots`, `--changed-files ...`, `--locale auto|en-US`, `--sa-file <path>`, `--dry-run`.
 - **Play Console UI-only forms:** confirm **Ads**, **Data safety**, and **Store settings → Tags** manually whenever SDKs or data handling change.
+
+---
+
+## 5. Full GitHub Actions Play Store Workflows
+| Workflow | Trigger | Purpose |
+|----------|---------|---------|
+| `.github/workflows/play-store-assets.yml` | `push` to `main`/`release/**` (`release/play_store/**`) or `workflow_dispatch` (`target`: `auto\|text\|screenshots\|icon\|feature-graphic\|all`) | Atomic single-edit sync of ASO Title/Short/Full description, `contactWebsite`, `icon_512.png`, `feature_graphic_1024x500.png`, and `screenshots/*.png` (only modified groups upload on push) |
+| `.github/workflows/play-status.yml` | `workflow_dispatch` | Read-only live Play Console track, `versionCode`, and listing image audit |
+| `.github/workflows/release-build.yml` | `workflow_dispatch` or `a*`/`b*` tags | Signed `.aab` build on `ic80xx-oracle-runner` (2 GB Gradle JVM cap), SHA-256 + 16 KB ELF gate, GitHub Release, and frozen Play deploy gate |
+
+Required GitHub **`production`** environment secret: `GCP_SERVICE_ACCOUNT_JSON` (never commit JSON keys or print secret values).
